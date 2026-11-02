@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Note Composer · Help</title><style>
+:root{--bg:#f6f7f9;--panel:#fff;--text:#1b1b1f;--muted:#62626b;--line:#d9dbe1;--accent:#1a6dff;--soft:#e4eeff}
+@media (prefers-color-scheme:dark){:root{--bg:#1d1e22;--panel:#2a2b31;--text:#ececf0;--muted:#a0a1ab;--line:#3e4048;--accent:#6ea2ff;--soft:#263552}}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;max-width:1040px;margin:0 auto;padding:24px 20px 60px}
+nav{position:sticky;top:16px;align-self:start;font-size:14px}
+nav b{display:block;margin-bottom:8px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+nav a{display:block;padding:4px 10px;border-left:2px solid var(--line);color:var(--text);text-decoration:none}
+nav a:hover{border-color:var(--accent);color:var(--accent)}
+main{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 32px 32px}
+h1{font-size:26px;margin:24px 0 4px}h2{font-size:20px;margin:36px 0 8px;padding-top:6px;border-top:1px solid var(--line)}
+h2:first-of-type{border-top:0}h3{font-size:15px;margin:20px 0 4px}
+p,li{max-width:70ch}.lead{color:var(--muted);font-size:16px;margin-top:0}
+kbd{font:600 12px ui-monospace,Menlo,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;white-space:nowrap}
+img{max-width:100%;border:1px solid var(--line);border-radius:8px;margin:10px 0}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px}
+td,th{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+td:first-child{white-space:nowrap;width:1%}
+.note{background:var(--soft);border-left:3px solid var(--accent);border-radius:6px;padding:8px 14px;margin:14px 0}
+.cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.card{border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+.card b{display:block;margin-bottom:2px}
+@media(max-width:760px){.wrap{grid-template-columns:1fr}nav{position:static}main{padding:4px 16px 24px}}
+@media print{nav{display:none}.wrap{display:block;padding:0}main{border:0}}
+</style></head>
+<body><div class="wrap"><nav><b>Contents</b><a href="#start">Getting started</a><a href="#notes">Writing notes and rests</a><a href="#edit">Editing</a><a href="#beams">Beams, ties and triplets</a><a href="#bars">Bars, pickup and repeats</a><a href="#meter">Time, key and tempo</a><a href="#names">Note names</a><a href="#sound">Sound and instruments</a><a href="#save">Saving and opening</a><a href="#export">Export</a><a href="#keys">Keyboard shortcuts</a><a href="#limits">Limitations</a></nav>
+<main><h1>Note Composer · Help</h1><p class="lead">Single-voice score editor: write a melody, listen to it and export it to PDF, MIDI, MusicXML, audio or image.</p><h2 id="start">Getting started</h2>
+<p>The window has three areas: <b>tools</b> on the left, the <b>score</b> in the middle and <b>properties</b> on the right. The icons at the top handle files and export. Both side panels fold with the ‹ › arrows.</p>
+<img src="img/ui-en.png" alt="Note Composer main window">
+<ol><li>Pick a duration (for example <b>quarter</b>, key <kbd>3</kbd>).</li>
+<li><b>Click the staff</b> to place a note, or type its letter <kbd>A</kbd>–<kbd>G</kbd>.</li>
+<li>Press <kbd>Space</kbd> to listen and <b>Save</b> (<kbd>Ctrl</kbd>+<kbd>S</kbd>) to keep it.</li></ol>
+<ul><li>The <b>blinking blue line</b> shows where the next note will go when nothing is selected; the status bar shows the current duration and active modes (rest, accidental, triplet).</li><li><kbd>Ctrl</kbd> + mouse wheel changes the <b>zoom</b>. Each system starts with the number of its first bar.</li></ul><div class="note">The keyboard is faster: the first note is written near middle C and each next one in the octave closest to the previous.</div><h2 id="notes">Writing notes and rests</h2>
+<ul><li><b>Mouse:</b> clicking the staff places the note at that pitch; clicking left or right of a note inserts before or after it. Clicking a note selects it.</li>
+<li><b>Keyboard:</b> <kbd>A</kbd>–<kbd>G</kbd> write the note after the selected one (or at the end). <kbd>R</kbd> writes a rest.</li>
+<li>If a <b>rest</b> is selected, typing a letter turns it into a note.</li>
+<li>If it does not fit in the bar, the status bar says how much room is left; choose a shorter value.</li></ul>
+<h3>Durations</h3>
+<table><tr><th>Key</th><th>Value</th></tr>
+<tr><td><kbd>1</kbd></td><td>Sixteenth</td></tr><tr><td><kbd>2</kbd></td><td>Eighth</td></tr><tr><td><kbd>3</kbd></td><td>Quarter</td></tr><tr><td><kbd>4</kbd></td><td>Half</td></tr><tr><td><kbd>5</kbd></td><td>Whole</td></tr>
+<tr><td><kbd>.</kbd></td><td>Dot (adds half the value)</td></tr></table>
+<p>With a note selected, changing the duration applies to it; with nothing selected, it applies to the next notes you write.</p><h2 id="edit">Editing</h2>
+<table><tr><th>Action</th><th>How</th></tr>
+<tr><td>Select</td><td>Click the note, or <kbd>←</kbd> <kbd>→</kbd></td></tr>
+<tr><td>Change pitch</td><td><kbd>↑</kbd> <kbd>↓</kbd> (<kbd>Shift</kbd> for an octave)</td></tr>
+<tr><td>Sharp · flat · natural</td><td><kbd>+</kbd> · <kbd>−</kbd> · <kbd>=</kbd>, or the Accidentals buttons</td></tr>
+<tr><td>Turn into a rest</td><td><kbd>Del</kbd></td></tr>
+<tr><td>Remove</td><td><kbd>Backspace</kbd></td></tr>
+<tr><td>Undo · redo</td><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> · <kbd>Ctrl</kbd>+<kbd>Y</kbd></td></tr></table>
+<p>Accidentals from the <b>key signature</b> apply automatically: in G major, <kbd>F</kbd> writes F♯ without asking.</p><h2 id="beams">Beams, ties and triplets</h2>
+<h3>Beams</h3>
+<p>Automatic. Eighths and sixteenths are grouped by beat (in 6/8, 9/8 and 3/8, in threes) and a rest breaks the group. Stem direction follows engraving rules: down from the middle line (B) and above, up below it. In a beamed group the note furthest from the middle line decides.</p>
+<h3>Ties</h3>
+<p>Select a note and press <kbd>T</kbd> (or the tie button) to tie it to the next one. Only <b>two equal consecutive notes</b> can be tied; it also crosses the barline. In playback and MIDI they sound as one long note. Press <kbd>T</kbd> again to remove it; changing the pitch of either note removes it too.</p>
+<h3>Triplets</h3>
+<p>Press <kbd>P</kbd> (or the 3 button) and write a note: a triplet of <b>three slots</b> is created (the note and two rests). The selection moves to the next slot by itself; type a letter on each rest. If all three notes are beamed only the number 3 is shown; otherwise a bracket.</p>
+<ul><li>Changing the duration of one changes all three.</li><li>Press <kbd>P</kbd> with a triplet selected to undo it.</li><li>Dots are not allowed and nothing can be inserted in the middle.</li></ul><h2 id="own-sf">Own SoundFont and title</h2>
+<p><b>Title:</b> click “+ Add title” on the score or double-click the header; it can also be edited in the right panel (Score). It appears centred at the top and is used as the file name when exporting.</p>
+<p><b>Own SoundFont:</b> in the right panel, Sound → “Load SoundFont (.sf2)…”. Pick the file, then the preset (instrument) you want. Notes A2–D#7 are used, looped if the sample has a loop. It is not remembered between sessions: load it again. Compressed .sf3 is not supported.</p>
+<h2 id="bars">Bars, pickup and repeats</h2>
+<h3>Selecting, copying and pasting bars</h3>
+<ul><li><b>Shift + click</b> on a bar selects it; another Shift + click extends the selection to that bar. You can also use <kbd>Shift</kbd>+<kbd>←</kbd> <kbd>→</kbd> from a selected note.</li>
+<li><kbd>Ctrl</kbd>+<kbd>C</kbd> copies, <kbd>Ctrl</kbd>+<kbd>X</kbd> cuts, <kbd>Ctrl</kbd>+<kbd>V</kbd> pastes <b>after</b> the selection (inserting new bars, it does not overwrite) and <kbd>Ctrl</kbd>+<kbd>D</kbd> duplicates. The buttons are under <b>Bars</b> in the left panel.</li>
+<li>Triplets, ties and repeat marks are copied too. The pasted bars stay selected so you can undo (<kbd>Ctrl</kbd>+<kbd>Z</kbd>) or move on.</li>
+<li>With bars selected, <kbd>Del</kbd> clears them and <kbd>Backspace</kbd> deletes them. <b>Insert empty</b> adds a blank bar.</li>
+<li>You cannot paste if the copy has a different time signature, nor before a pickup bar.</li></ul>
+<h3>Pickup (anacrusis)</h3>
+<p>An incomplete first bar (for example a single quarter note before the first strong beat). In the right panel, <b>Score → Pickup</b>, choose how many beats it lasts. Existing notes are reflowed. Bar numbering starts counting at the next bar and MusicXML marks it as a pickup.</p>
+<h3>Repeats and endings</h3>
+<p>Select a bar (or several) and use the <b>Repeats</b> buttons:</p>
+<table><tr><th>Button</th><th>Effect</th></tr>
+<tr><td><code>|:</code></td><td>Repeat sign at the start of the first selected bar.</td></tr>
+<tr><td><code>:|</code></td><td>Repeat sign at the end of the last selected bar.</td></tr>
+<tr><td><code>1.</code> · <code>2.</code></td><td>1st or 2nd ending over the selected bars (bracket with its number).</td></tr></table>
+<p>Playback, MIDI and exported audio <b>follow the repeats</b>: it repeats from <code>|:</code> (or from the start if none) to <code>:|</code> and, on the repeat, skips the 1st ending and plays the 2nd. PDF and MusicXML include them.</p>
+<h2 id="meter">Time, key and tempo</h2>
+<p>In the right panel, <b>Score</b> section: title, tempo (quarter notes per minute, 20–300), time signature (2/4, 3/4, 4/4, 2/2, 6/8…) and key. When the time signature changes, notes are reflowed into the new bars; a value longer than the new bar is shortened.</p><h2 id="names">Note names</h2>
+<p>Tick <b>Show names</b> to see the name under each note (Do Re Mi or C D E). They also appear in the PDF and in exported images, the original idea of Note Labeler.</p><h2 id="sound">Sound and instruments</h2>
+<p>Press <kbd>Space</kbd> to play from the selected note (or from the start). Choose the instrument under <b>Sound</b>:</p>
+<div class="cols"><div class="card"><b>Piano</b>Default.</div><div class="card"><b>Flute · Violin</b>Melody instruments.</div><div class="card"><b>Nylon guitar</b>Plucked string.</div><div class="card"><b>Organ · Xylophone</b>Sustained and percussive.</div><div class="card"><b>Alto sax · Tenor sax</b>Wind.</div><div class="card"><b>Synth</b>Built-in sound, no samples.</div></div>
+<p>These are real recordings (FluidR3_GM, CC BY 3.0 license) loaded when you pick the instrument. The same instrument is used for audio export.</p><h2 id="save">Saving and opening</h2>
+<p>Pieces are saved as <code>.ncomp</code> files, with everything needed to edit them again.</p>
+<ul><li><b>Save</b> (<kbd>Ctrl</kbd>+<kbd>S</kbd>) and <b>Save as…</b> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>). Open: <kbd>Ctrl</kbd>+<kbd>O</kbd>.</li>
+<li>Once a file is chosen, the piece <b>saves itself</b> shortly after each change. The header shows the name and a dot: orange for unsaved changes, green when saved.</li>
+<li>With unsaved changes, <b>New</b>, <b>Open</b> and closing the window ask first.</li>
+<li>There is also an internal recovery copy of the last piece.</li></ul><h2 id="export">Export</h2>
+<img src="img/export-en.png" alt="Export menu" style="max-width:520px">
+<table><tr><th>Format</th><th>Use</th></tr>
+<tr><td>PDF</td><td>Vector A4 score to print, with note names if enabled.</td></tr>
+<tr><td>MIDI</td><td>For players and music software (one track; ties sound as one note).</td></tr>
+<tr><td>MusicXML</td><td>To keep editing in Finale, MuseScore, Sibelius or Dorico.</td></tr>
+<tr><td>WAV · MP3 audio</td><td>The melody played by the chosen instrument.</td></tr>
+<tr><td>PNG · SVG image</td><td>To paste the score into documents or slides. SVG is vector.</td></tr></table><h2 id="keys">Keyboard shortcuts</h2>
+<p>Also available from the keyboard button in the top bar or with <kbd>?</kbd>.</p>
+<table><tr><th>Key</th><th>Action</th></tr>
+<tr><td><kbd>A</kbd>–<kbd>G</kbd></td><td>Write note</td></tr><tr><td><kbd>1</kbd>–<kbd>5</kbd></td><td>Duration</td></tr><tr><td><kbd>.</kbd></td><td>Dot</td></tr>
+<tr><td><kbd>R</kbd></td><td>Rest</td></tr><tr><td><kbd>T</kbd></td><td>Tie</td></tr><tr><td><kbd>P</kbd></td><td>Triplet</td></tr>
+<tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Pitch (Shift: octave)</td></tr><tr><td><kbd>+</kbd> <kbd>−</kbd> <kbd>=</kbd></td><td>♯ ♭ ♮</td></tr>
+<tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Select</td></tr><tr><td><kbd>Shift</kbd>+click · <kbd>Shift</kbd>+<kbd>←</kbd> <kbd>→</kbd></td><td>Select bars</td></tr><tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>X</kbd> · <kbd>V</kbd> · <kbd>D</kbd></td><td>Copy · cut · paste · duplicate bars</td></tr><tr><td><kbd>Del</kbd> · <kbd>Backspace</kbd></td><td>To rest · remove (with bars selected: clear · delete)</td></tr>
+<tr><td><kbd>Space</kbd></td><td>Play / stop</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd></td><td>Undo / redo</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Shift</kbd>+<kbd>S</kbd> / <kbd>O</kbd></td><td>Save / save as / open</td></tr>
+<tr><td><kbd>?</kbd> · <kbd>F1</kbd></td><td>Shortcuts · this help</td></tr></table><h2 id="limits">Limitations</h2>
+<ul><li>Single voice and treble clef.</li><li>Triplets are 3:2 only and cannot be dotted.</li><li>Ties join equal consecutive notes only (no slurs).</li><li>No dynamics, accents or lyrics.</li></ul>
+<p class="lead">Note Composer · Bravura font symbols (OFL) · FluidR3_GM instruments (CC BY 3.0) · MP3 via lamejs (LGPL).</p></main></div></body></html>

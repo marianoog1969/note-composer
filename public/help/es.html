@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Note Composer · Ayuda</title><style>
+:root{--bg:#f6f7f9;--panel:#fff;--text:#1b1b1f;--muted:#62626b;--line:#d9dbe1;--accent:#1a6dff;--soft:#e4eeff}
+@media (prefers-color-scheme:dark){:root{--bg:#1d1e22;--panel:#2a2b31;--text:#ececf0;--muted:#a0a1ab;--line:#3e4048;--accent:#6ea2ff;--soft:#263552}}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;max-width:1040px;margin:0 auto;padding:24px 20px 60px}
+nav{position:sticky;top:16px;align-self:start;font-size:14px}
+nav b{display:block;margin-bottom:8px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+nav a{display:block;padding:4px 10px;border-left:2px solid var(--line);color:var(--text);text-decoration:none}
+nav a:hover{border-color:var(--accent);color:var(--accent)}
+main{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 32px 32px}
+h1{font-size:26px;margin:24px 0 4px}h2{font-size:20px;margin:36px 0 8px;padding-top:6px;border-top:1px solid var(--line)}
+h2:first-of-type{border-top:0}h3{font-size:15px;margin:20px 0 4px}
+p,li{max-width:70ch}.lead{color:var(--muted);font-size:16px;margin-top:0}
+kbd{font:600 12px ui-monospace,Menlo,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;white-space:nowrap}
+img{max-width:100%;border:1px solid var(--line);border-radius:8px;margin:10px 0}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px}
+td,th{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+td:first-child{white-space:nowrap;width:1%}
+.note{background:var(--soft);border-left:3px solid var(--accent);border-radius:6px;padding:8px 14px;margin:14px 0}
+.cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.card{border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+.card b{display:block;margin-bottom:2px}
+@media(max-width:760px){.wrap{grid-template-columns:1fr}nav{position:static}main{padding:4px 16px 24px}}
+@media print{nav{display:none}.wrap{display:block;padding:0}main{border:0}}
+</style></head>
+<body><div class="wrap"><nav><b>Índice</b><a href="#inicio">Primeros pasos</a><a href="#notas">Escribir notas y silencios</a><a href="#editar">Editar</a><a href="#barras">Barras, ligaduras y tresillos</a><a href="#compases">Compases, anacrusa y repeticiones</a><a href="#compas">Compás, tonalidad y tempo</a><a href="#nombres">Nombres de las notas</a><a href="#sonido">Sonido e instrumentos</a><a href="#guardar">Guardar y abrir</a><a href="#exportar">Exportar</a><a href="#atajos">Atajos de teclado</a><a href="#limites">Limitaciones</a></nav>
+<main><h1>Note Composer · Ayuda</h1><p class="lead">Editor de partituras de una voz: escribe una melodía, escúchala y expórtala a PDF, MIDI, MusicXML, audio o imagen.</p><h2 id="inicio">Primeros pasos</h2>
+<p>La pantalla tiene tres zonas: <b>herramientas</b> a la izquierda, la <b>partitura</b> en el centro y las <b>propiedades</b> a la derecha. Arriba están los iconos de archivo y exportación. Los dos paneles laterales se pliegan con las flechas ‹ ›.</p>
+<img src="img/ui-es.png" alt="Pantalla principal de Note Composer">
+<ol><li>Elige la duración (por ejemplo <b>negra</b>, tecla <kbd>3</kbd>).</li>
+<li>Haz <b>clic en el pentagrama</b> para colocar una nota, o escribe su letra <kbd>A</kbd>–<kbd>G</kbd> con el teclado.</li>
+<li>Pulsa <kbd>Espacio</kbd> para escucharla y <b>Guardar</b> (<kbd>Ctrl</kbd>+<kbd>S</kbd>) cuando quieras conservarla.</li></ol>
+<ul><li>La <b>línea azul parpadeante</b> marca dónde irá la siguiente nota si no hay nada seleccionado; la barra de estado indica la duración y los modos activos (silencio, alteración, tresillo).</li><li><kbd>Ctrl</kbd> + rueda del ratón cambia el <b>zoom</b>. Cada sistema empieza con el número de su primer compás.</li></ul><div class="note">Con el teclado va más rápido: la primera nota se escribe cerca del Do central y las siguientes en la octava más próxima a la anterior.</div><h2 id="notas">Escribir notas y silencios</h2>
+<ul><li><b>Con el ratón:</b> clic en el pentagrama coloca la nota en esa altura; según pulses a la izquierda o a la derecha de una nota, se inserta antes o después. Clic sobre una nota la selecciona.</li>
+<li><b>Con el teclado:</b> <kbd>A</kbd>–<kbd>G</kbd> escriben la nota tras la seleccionada (o al final). <kbd>R</kbd> escribe un silencio.</li>
+<li>Si seleccionas un <b>silencio</b> y escribes una letra, se convierte en nota.</li>
+<li>Si no cabe en el compás, la barra de estado avisa de cuánto espacio queda; elige una duración menor.</li></ul>
+<h3>Duraciones</h3>
+<table><tr><th>Tecla</th><th>Figura</th></tr>
+<tr><td><kbd>1</kbd></td><td>Semicorchea</td></tr><tr><td><kbd>2</kbd></td><td>Corchea</td></tr><tr><td><kbd>3</kbd></td><td>Negra</td></tr><tr><td><kbd>4</kbd></td><td>Blanca</td></tr><tr><td><kbd>5</kbd></td><td>Redonda</td></tr>
+<tr><td><kbd>.</kbd></td><td>Puntillo (alarga la figura la mitad)</td></tr></table>
+<p>Si hay una nota seleccionada, cambiar la duración se aplica a esa nota; si no hay ninguna, se aplica a las siguientes que escribas.</p><h2 id="editar">Editar</h2>
+<table><tr><th>Acción</th><th>Cómo</th></tr>
+<tr><td>Seleccionar</td><td>Clic en la nota, o <kbd>←</kbd> <kbd>→</kbd></td></tr>
+<tr><td>Cambiar el tono</td><td><kbd>↑</kbd> <kbd>↓</kbd> (con <kbd>Mayús</kbd>, una octava)</td></tr>
+<tr><td>Sostenido · bemol · becuadro</td><td><kbd>+</kbd> · <kbd>−</kbd> · <kbd>=</kbd>, o los botones de Alteraciones</td></tr>
+<tr><td>Convertir en silencio</td><td><kbd>Supr</kbd></td></tr>
+<tr><td>Eliminar</td><td><kbd>Retroceso</kbd></td></tr>
+<tr><td>Deshacer · rehacer</td><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> · <kbd>Ctrl</kbd>+<kbd>Y</kbd></td></tr></table>
+<p>Las alteraciones de la <b>tonalidad</b> se aplican solas: en Sol mayor, <kbd>F</kbd> escribe Fa♯ sin tener que indicarlo.</p><h2 id="barras">Barras, ligaduras y tresillos</h2>
+<h3>Barras de corchea</h3>
+<p>Son automáticas. Las corcheas y semicorcheas se agrupan por pulso (en 6/8, 9/8 y 3/8, de tres en tres) y un silencio corta el grupo. La dirección de las plicas sigue la norma: hacia abajo desde la línea central (Si) y por encima; hacia arriba por debajo. En un grupo manda la nota más alejada de la línea central.</p>
+<h3>Ligaduras de unión</h3>
+<p>Selecciona una nota y pulsa <kbd>L</kbd> (o el botón de la ligadura) para unirla con la siguiente. Solo se pueden ligar <b>dos notas iguales seguidas</b>; también cruza la barra de compás. Al reproducir y en el MIDI suenan como una sola nota larga. Volver a pulsar <kbd>L</kbd> la quita, y cambiar la altura de una de las dos también.</p>
+<h3>Tresillos</h3>
+<p>Pulsa <kbd>T</kbd> (o el botón del 3) y escribe una nota: se crea un tresillo de <b>tres huecos</b> (la nota y dos silencios). La selección pasa sola al siguiente hueco; escribe una letra en cada silencio. Si las tres notas llevan barra se muestra solo el número 3; si no, un corchete.</p>
+<ul><li>Cambiar la duración de uno cambia las tres.</li><li>Pulsa <kbd>T</kbd> con un tresillo seleccionado para deshacerlo.</li><li>No admite puntillo ni se puede insertar una nota en medio.</li></ul><h2 id="sonido-propio">SoundFont propio y título</h2>
+<p><b>Título:</b> pulsa «+ Añadir título» sobre la partitura o haz doble clic en la cabecera; también se edita en el panel derecho (Obra). Aparece centrado arriba y se usa como nombre de archivo al exportar.</p>
+<p><b>SoundFont propio:</b> en el panel derecho, Sonido → «Cargar SoundFont (.sf2)…». Elige el archivo y luego el preset (instrumento) que quieras. Se usan las notas La2–Re#7, con bucle si la muestra lo tiene. No se guarda entre sesiones: hay que volver a cargarlo. No admite .sf3 comprimido.</p>
+<h2 id="compases">Compases, anacrusa y repeticiones</h2>
+<h3>Seleccionar, copiar y pegar compases</h3>
+<ul><li><b>Mayús + clic</b> en un compás lo selecciona; otro Mayús + clic amplía la selección hasta ese compás. También puedes usar <kbd>Mayús</kbd>+<kbd>←</kbd> <kbd>→</kbd> a partir de una nota seleccionada.</li>
+<li><kbd>Ctrl</kbd>+<kbd>C</kbd> copia, <kbd>Ctrl</kbd>+<kbd>X</kbd> corta, <kbd>Ctrl</kbd>+<kbd>V</kbd> pega <b>después</b> de la selección (insertando compases nuevos, no sobrescribe) y <kbd>Ctrl</kbd>+<kbd>D</kbd> duplica. Los botones están en <b>Compases</b>, en el panel izquierdo.</li>
+<li>Se copian también los tresillos, las ligaduras y las marcas de repetición. Lo pegado queda seleccionado para que puedas deshacerlo (<kbd>Ctrl</kbd>+<kbd>Z</kbd>) o moverlo.</li>
+<li>Con compases seleccionados, <kbd>Supr</kbd> los vacía y <kbd>Retroceso</kbd> los elimina. <b>Insertar vacío</b> añade un compás en blanco.</li>
+<li>No se puede pegar si el compás de la copia es distinto del actual, y no se pega antes de la anacrusa.</li></ul>
+<h3>Anacrusa</h3>
+<p>Es un primer compás incompleto (por ejemplo, una sola negra antes del primer tiempo fuerte). En el panel derecho, <b>Obra → Anacrusa</b>, elige cuántos tiempos dura. Las notas existentes se reorganizan. La numeración de compases empieza a contar en el siguiente compás y el MusicXML la marca como anacrusa.</p>
+<h3>Repeticiones y casillas</h3>
+<p>Selecciona un compás (o varios) y usa los botones de <b>Repeticiones</b>:</p>
+<table><tr><th>Botón</th><th>Efecto</th></tr>
+<tr><td><code>|:</code></td><td>Barra de repetición al inicio del primer compás seleccionado.</td></tr>
+<tr><td><code>:|</code></td><td>Barra de repetición al final del último compás seleccionado.</td></tr>
+<tr><td><code>1.</code> · <code>2.</code></td><td>Casilla de 1.ª o 2.ª vez sobre los compases seleccionados (corchete con su número).</td></tr></table>
+<p>La reproducción, el MIDI y el audio exportado <b>siguen las repeticiones</b>: se repite desde <code>|:</code> (o desde el principio si no hay) hasta <code>:|</code> y, en la repetición, se salta la 1.ª casilla y se toca la 2.ª. El PDF y el MusicXML las incluyen.</p>
+<h2 id="compas">Compás, tonalidad y tempo</h2>
+<p>En el panel derecho, sección <b>Obra</b>: título, tempo (negras por minuto, 20–300), compás (2/4, 3/4, 4/4, 2/2, 6/8…) y tonalidad. Al cambiar el compás, las notas se reorganizan en los nuevos compases; si una figura es más larga que el compás nuevo, se acorta.</p><h2 id="nombres">Nombres de las notas</h2>
+<p>Marca <b>Mostrar nombres</b> para ver el nombre bajo cada nota (Do Re Mi o C D E). Aparecen también en el PDF y en las imágenes exportadas, que es la idea original de Note Labeler.</p><h2 id="sonido">Sonido e instrumentos</h2>
+<p>Pulsa <kbd>Espacio</kbd> para reproducir desde la nota seleccionada (o desde el principio). En <b>Sonido</b> eliges el instrumento:</p>
+<div class="cols"><div class="card"><b>Piano</b>Por defecto.</div><div class="card"><b>Flauta · Violín</b>Instrumentos de melodía.</div><div class="card"><b>Guitarra clásica</b>Cuerda pulsada.</div><div class="card"><b>Órgano · Xilófono</b>Sostenido y percusivo.</div><div class="card"><b>Saxo alto · Saxo tenor</b>Viento.</div><div class="card"><b>Sintético</b>Sonido interno, sin muestras.</div></div>
+<p>Son grabaciones reales (FluidR3_GM, licencia CC BY 3.0) que se cargan al elegir el instrumento. El mismo instrumento se usa al exportar a audio.</p><h2 id="guardar">Guardar y abrir</h2>
+<p>Las obras se guardan como archivos <code>.ncomp</code>, con todo lo necesario para volver a editarlas.</p>
+<ul><li><b>Guardar</b> (<kbd>Ctrl</kbd>+<kbd>S</kbd>) y <b>Guardar como…</b> (<kbd>Ctrl</kbd>+<kbd>Mayús</kbd>+<kbd>S</kbd>). Abrir: <kbd>Ctrl</kbd>+<kbd>O</kbd>.</li>
+<li>Una vez elegido el archivo, la obra se <b>guarda sola</b> poco después de cada cambio. La cabecera muestra el nombre y un punto: naranja si hay cambios sin guardar, verde si está guardado.</li>
+<li>Si hay cambios sin guardar, <b>Nuevo</b>, <b>Abrir</b> y cerrar la ventana preguntan antes.</li>
+<li>Además hay una copia de recuperación interna de la última obra.</li></ul><h2 id="exportar">Exportar</h2>
+<img src="img/export-es.png" alt="Menú Exportar" style="max-width:520px">
+<table><tr><th>Formato</th><th>Para qué</th></tr>
+<tr><td>PDF</td><td>Partitura A4 vectorial para imprimir, con los nombres de las notas si están activados.</td></tr>
+<tr><td>MIDI</td><td>Para reproductores y programas de música (una pista; las ligaduras suenan como una sola nota).</td></tr>
+<tr><td>MusicXML</td><td>Para seguir editando en Finale, MuseScore, Sibelius o Dorico.</td></tr>
+<tr><td>Audio WAV · MP3</td><td>La melodía sonando con el instrumento elegido.</td></tr>
+<tr><td>Imagen PNG · SVG</td><td>Para pegar la partitura en documentos o presentaciones. El SVG es vectorial.</td></tr></table><h2 id="atajos">Atajos de teclado</h2>
+<p>También los tienes en el botón del teclado de la barra superior o con <kbd>?</kbd>.</p>
+<table><tr><th>Tecla</th><th>Acción</th></tr>
+<tr><td><kbd>A</kbd>–<kbd>G</kbd></td><td>Escribir nota</td></tr><tr><td><kbd>1</kbd>–<kbd>5</kbd></td><td>Duración</td></tr><tr><td><kbd>.</kbd></td><td>Puntillo</td></tr>
+<tr><td><kbd>R</kbd></td><td>Silencio</td></tr><tr><td><kbd>L</kbd></td><td>Ligadura</td></tr><tr><td><kbd>T</kbd></td><td>Tresillo</td></tr>
+<tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Tono (Mayús: octava)</td></tr><tr><td><kbd>+</kbd> <kbd>−</kbd> <kbd>=</kbd></td><td>♯ ♭ ♮</td></tr>
+<tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Seleccionar</td></tr><tr><td><kbd>Mayús</kbd>+clic · <kbd>Mayús</kbd>+<kbd>←</kbd> <kbd>→</kbd></td><td>Seleccionar compases</td></tr><tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd> · <kbd>X</kbd> · <kbd>V</kbd> · <kbd>D</kbd></td><td>Copiar · cortar · pegar · duplicar compases</td></tr><tr><td><kbd>Supr</kbd> · <kbd>Retroceso</kbd></td><td>A silencio · eliminar (con compases seleccionados: vaciar · eliminar)</td></tr>
+<tr><td><kbd>Espacio</kbd></td><td>Reproducir / parar</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd></td><td>Deshacer / rehacer</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Mayús</kbd>+<kbd>S</kbd> / <kbd>O</kbd></td><td>Guardar / guardar como / abrir</td></tr>
+<tr><td><kbd>?</kbd> · <kbd>F1</kbd></td><td>Atajos · esta ayuda</td></tr></table><h2 id="limites">Limitaciones</h2>
+<ul><li>Una sola voz y clave de Sol.</li><li>Los tresillos son solo de 3:2 y sin puntillo.</li><li>Las ligaduras unen solo notas iguales consecutivas (no hay ligaduras de expresión).</li><li>No hay dinámicas, acentos ni letra.</li></ul>
+<p class="lead">Note Composer · símbolos de la fuente Bravura (OFL) · instrumentos FluidR3_GM (CC BY 3.0) · MP3 con lamejs (LGPL).</p></main></div></body></html>

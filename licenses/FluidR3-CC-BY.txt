@@ -1,0 +1,13 @@
+Muestras de instrumentos (public/sf/)
+=====================================
+Las grabaciones de instrumentos proceden del banco FluidR3_GM (FluidR3 GM Soundfont,
+Frank Wen), convertidas a muestras MP3 por el proyecto midi-js-soundfonts
+(https://github.com/gleitz/midi-js-soundfonts) y recortadas al rango C3-C7 para esta app
+con scripts/gen-samples.py.
+
+Licencia: Creative Commons Atribucion 3.0 (CC BY 3.0)
+https://creativecommons.org/licenses/by/3.0/
+
+Puedes copiar, redistribuir y adaptar el material, incluso con fines comerciales,
+siempre que se de credito a los autores originales (arriba) e se indique si se han
+hecho cambios (aqui: conversion a MP3 y recorte de notas).

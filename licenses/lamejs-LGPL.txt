@@ -1,0 +1,6 @@
+Codificador MP3
+===============
+La exportacion a MP3 usa @breezystack/lamejs (fork de lamejs, port a JavaScript del codificador LAME),
+licencia LGPL-3.0: https://github.com/breezystack/lamejs
+Se enlaza como libreria independiente del proyecto (node_modules); el codigo fuente de la
+libreria esta disponible en esa direccion. Texto de la licencia: https://www.gnu.org/licenses/lgpl-3.0.html
