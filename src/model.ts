@@ -22,7 +22,43 @@ export interface Ev {
   tie?: boolean;
   /** Identificador del tresillo (3 eventos seguidos del mismo compas con el mismo valor). */
   tup?: number;
+  /** Matiz que empieza en este evento (se mantiene hasta el siguiente). */
+  dyn?: Dyn;
+  /** Reguladores: crescendo / diminuendo desde este evento hasta el siguiente matiz o "stop". */
+  hp?: Hairpin;
+  /** Articulacion de la nota. */
+  art?: Art;
+  /** Fermata (nota o silencio). */
+  ferm?: boolean;
+  /** Cifrado de acorde sobre el pentagrama (texto libre: Am7, C/G...). */
+  chord?: string;
+  /** Silaba de letra bajo la nota. */
+  lyric?: string;
 }
+
+export type Dyn = "pp" | "p" | "mp" | "mf" | "f" | "ff";
+export const DYNS: Dyn[] = ["pp", "p", "mp", "mf", "f", "ff"];
+/** Fuerza de reproduccion (0..1) de cada matiz. */
+export const DYN_LEVEL: Record<Dyn, number> = { pp: 0.3, p: 0.45, mp: 0.6, mf: 0.75, f: 0.9, ff: 1 };
+export const DEFAULT_LEVEL = DYN_LEVEL.mf;
+export type Hairpin = "cresc" | "dim" | "stop";
+export type Art = "stac" | "acc" | "ten";
+export const ARTS: Art[] = ["stac", "acc", "ten"];
+
+export type Clef = "g" | "f" | "c3" | "c4";
+export const CLEF_IDS: Clef[] = ["g", "f", "c3", "c4"];
+/** `base`: posicion diatonica de la linea inferior; `anchor`: la de la linea donde se apoya el simbolo. */
+export const CLEFS: Record<Clef, { base: number; anchor: number; glyph: "gClef" | "fClef" | "cClef"; sign: "G" | "F" | "C"; line: number }> = {
+  g: { base: 30, anchor: 32, glyph: "gClef", sign: "G", line: 2 },
+  f: { base: 18, anchor: 24, glyph: "fClef", sign: "F", line: 4 },
+  c3: { base: 24, anchor: 28, glyph: "cClef", sign: "C", line: 3 },
+  c4: { base: 22, anchor: 28, glyph: "cClef", sign: "C", line: 4 },
+};
+export const isClef = (v: unknown): v is Clef => CLEF_IDS.includes(v as Clef);
+export const clefOf = (s: Pick<Score, "clef">): Clef => s.clef ?? "g";
+
+/** Semitonos de transposicion del instrumento (sonido real = escrito + n). */
+export const TRANSPOSITIONS = [0, -2, -3, -7, -9, -14, -12, 12, 3] as const;
 
 /** Marcas de un compas: repeticiones y casillas (1.ª / 2.ª vez). */
 export interface Mark {
@@ -42,10 +78,90 @@ export interface Score {
   pickup?: number;
   /** Marcas por indice de compas. */
   marks?: Record<number, Mark>;
+  /** Clave (por defecto Sol). */
+  clef?: Clef;
+  /** Instrumento transpositor: semitonos entre lo escrito y lo que suena (por defecto 0). */
+  transpose?: number;
+  /** Otros pentagramas (el que se edita, el activo, es siempre `measures`). */
+  others?: Ev[][][];
+  /** Posicion del pentagrama activo en el orden real de la partitura (0 = el de arriba). */
+  active?: number;
+  /** Nombres de los pentagramas, en orden real. */
+  staffNames?: string[];
+}
+
+// ---------------------------------------------------------------- pentagramas
+// `measures` guarda el pentagrama que se edita; el resto va en `others`. Asi todas las
+// funciones de edicion de un pentagrama funcionan sin cambios; las que afectan a la
+// estructura (insertar/borrar compases, cambio de compas...) tocan tambien `others`.
+
+export const staffCount = (s: Pick<Score, "others">) => 1 + (s.others?.length ?? 0);
+export const activeOf = (s: Pick<Score, "others" | "active">) => Math.max(0, Math.min(s.active ?? 0, staffCount(s) - 1));
+
+/** Todos los pentagramas en orden real (de arriba abajo). */
+export function staffRows(s: Pick<Score, "measures" | "others" | "active">): Ev[][][] {
+  const rows = (s.others ?? []).slice();
+  rows.splice(activeOf(s), 0, s.measures);
+  return rows;
+}
+
+function withRows(s: Score, rows: Ev[][][], active: number, names?: string[]): Score {
+  const k = Math.max(0, Math.min(active, rows.length - 1));
+  const out: Score = { ...s, measures: rows[k] };
+  const rest = rows.filter((_, i) => i !== k);
+  if (rest.length) {
+    out.others = rest;
+    if (k) out.active = k;
+    else delete out.active;
+  } else {
+    delete out.others;
+    delete out.active;
+  }
+  if (names !== undefined) {
+    if (names.some((n) => n)) out.staffNames = names;
+    else delete out.staffNames;
+  }
+  return out;
+}
+
+export const setActiveStaff = (s: Score, k: number): Score => (staffCount(s) < 2 || k === activeOf(s) ? s : withRows(s, staffRows(s), k));
+
+export const MAX_STAVES = 6;
+
+/** Anade un pentagrama vacio al final y lo activa. */
+export function addStaff(s: Score): Score {
+  if (staffCount(s) >= MAX_STAVES) return s;
+  const rows = staffRows(s);
+  const names = rows.map((_, i) => s.staffNames?.[i] ?? "");
+  rows.push(s.measures.map(() => []));
+  names.push("");
+  return withRows(s, rows, rows.length - 1, names);
+}
+
+/** Elimina el pentagrama `k` (siempre queda al menos uno). */
+export function removeStaff(s: Score, k: number): Score {
+  if (staffCount(s) < 2) return s;
+  const rows = staffRows(s);
+  const names = rows.map((_, i) => s.staffNames?.[i] ?? "");
+  const wasActive = k === activeOf(s);
+  rows.splice(k, 1);
+  names.splice(k, 1);
+  const act = wasActive ? Math.min(k, rows.length - 1) : activeOf(s) > k ? activeOf(s) - 1 : activeOf(s);
+  return withRows(s, rows, act, names);
+}
+
+export const staffName = (s: Pick<Score, "staffNames">, k: number) => s.staffNames?.[k]?.trim() || "";
+
+/** Aplica `fn` a cada pentagrama que no es el activo (para operaciones de estructura). */
+const mapOthers = (s: Score, fn: (rows: Ev[][]) => Ev[][]): Ev[][][] | undefined => (s.others ? s.others.map(fn) : undefined);
+function withOthers(s: Score, others: Ev[][][] | undefined): Score {
+  const out = { ...s };
+  if (others) out.others = others;
+  return out;
 }
 
 export const MIN_MEASURES = 4;
-export const POS_MIN = 21; // C3
+export const POS_MIN = 14; // C2
 export const POS_MAX = 49; // C7
 
 let idCounter = 1;
@@ -87,11 +203,55 @@ export function keyAlters(fifths: number): Array<-1 | 0 | 1> {
   return a;
 }
 
-/** Posiciones diatonicas (clave de Sol) de las alteraciones de la armadura. */
-export function keySigPositions(fifths: number): number[] {
-  const sharps = [38, 35, 39, 36, 33, 37, 34]; // F5 C5 G5 D5 A4 E5 B4
+/** Posiciones diatonicas de las alteraciones de la armadura en la clave dada. */
+export function keySigPositions(fifths: number, clef: Clef = "g"): number[] {
+  const sharps = [38, 35, 39, 36, 33, 37, 34]; // F5 C5 G5 D5 A4 E5 B4 (clave de Sol)
   const flats = [34, 37, 33, 36, 32, 35, 31]; // B4 E5 A4 D5 G4 C5 F4
-  return fifths >= 0 ? sharps.slice(0, fifths) : flats.slice(0, -fifths);
+  const g = fifths >= 0 ? sharps.slice(0, fifths) : flats.slice(0, -fifths);
+  if (clef === "g") return g;
+  const base = CLEFS[clef].base;
+  // misma letra, en la octava que deje el signo a la misma altura sobre el pentagrama
+  return g.map((pos) => {
+    const target = base + (pos - 30);
+    const step = ((pos % 7) + 7) % 7;
+    for (const d of [0, -1, 1, -2, 2, -3, 3]) if ((((target + d) % 7) + 7) % 7 === step) return target + d;
+    return target;
+  });
+}
+
+/** Escribe una nota MIDI con la ortografia propia de una armadura. */
+export function pitchFromMidi(midi: number, fifths: number): Pitch {
+  const pc = ((midi % 12) + 12) % 12;
+  const oct = Math.floor(midi / 12) - 1;
+  const ka = keyAlters(fifths);
+  for (let st = 0; st < 7; st++) if ((SEMI[st] + ka[st] + 12) % 12 === pc) return fixOct(st, ka[st], midi);
+  for (let st = 0; st < 7; st++) if (SEMI[st] === pc) return fixOct(st, 0, midi);
+  void oct;
+  const flat = fifths < 0;
+  for (let st = 0; st < 7; st++) {
+    const a = flat ? -1 : 1;
+    if ((SEMI[st] + a + 12) % 12 === pc) return fixOct(st, a, midi);
+  }
+  return fixOct(0, 0, midi);
+}
+function fixOct(step: number, alter: -1 | 0 | 1, midi: number): Pitch {
+  // octava tal que 12*(oct+1) + SEMI[step] + alter === midi
+  const octave = Math.round((midi - SEMI[step] - alter) / 12) - 1;
+  return { step, octave, alter };
+}
+
+/** Transpone toda la obra `semis` semitonos (cambia las notas escritas y la armadura). */
+export function transposeScore(s: Score, semis: number): Score {
+  if (!semis) return s;
+  // armadura nueva: la mas cercana a 0 que contenga la tonica desplazada
+  const k = ((semis * 7) % 12 + 12) % 12; // quintas en 0..11
+  const cands = [k, k - 12];
+  let fifths = cands.reduce((a, b) => (Math.abs(a + s.fifths) <= Math.abs(b + s.fifths) ? a : b)) + s.fifths;
+  if (fifths > 7) fifths -= 12;
+  if (fifths < -7) fifths += 12;
+  const tr = (rows: Ev[][]) =>
+    rows.map((m) => m.map((e) => (e.pitch ? { ...e, pitch: pitchFromMidi(midiOf(e.pitch) + semis, fifths) } : e)));
+  return normalize(withOthers({ ...s, fifths, measures: tr(s.measures) }, mapOthers(s, tr)));
 }
 
 const NAMES: Record<NameStyle, string[]> = {
@@ -118,6 +278,8 @@ export function emptyScore(): Score {
 
 /** Quita ligaduras y tresillos que ya no son validos (tras cualquier edicion). */
 function cleanup(ms: Ev[][]): Ev[][] {
+  // 0) las articulaciones solo van en notas (la fermata tambien en silencios)
+  ms = ms.map((row) => (row.some((e) => e.art && !e.pitch) ? row.map((e) => (e.art && !e.pitch ? { ...e, art: undefined } : e)) : row));
   // 1) tresillos: tres eventos seguidos, mismo identificador y mismo valor
   let out = ms.map((row) => {
     let r = row;
@@ -162,14 +324,22 @@ function cleanup(ms: Ev[][]): Ev[][] {
 /** Deja al menos MIN_MEASURES compases y exactamente un compas vacio tras el contenido. */
 export function normalize(s: Score): Score {
   const ms = cleanup(s.measures.map((m) => m.slice()));
+  const oth = s.others?.map((r) => cleanup(r.map((m) => m.slice())));
   let last = -1;
-  ms.forEach((m, i) => {
-    if (m.length) last = i;
-  });
+  [ms, ...(oth ?? [])].forEach((rows) =>
+    rows.forEach((m, i) => {
+      if (m.length && i > last) last = i;
+    }),
+  );
   const need = Math.max(MIN_MEASURES, last + 2);
-  while (ms.length > need && ms[ms.length - 1].length === 0) ms.pop();
-  while (ms.length < need) ms.push([]);
+  const fit = (rows: Ev[][]) => {
+    while (rows.length > need && rows[rows.length - 1].length === 0) rows.pop();
+    while (rows.length < need) rows.push([]);
+  };
+  fit(ms);
+  oth?.forEach(fit);
   const out: Score = { ...s, measures: ms };
+  if (oth) out.others = oth;
   const cap = capacity(s);
   if (!(s.pickup && s.pickup > 0 && s.pickup < cap && s.pickup % 120 === 0)) delete out.pickup;
   const marks: Record<number, Mark> = {};
@@ -243,14 +413,20 @@ export interface FlatEv {
   tiedFromPrev: boolean;
   /** Ticks que suena desde este evento hasta el final de su cadena de ligaduras. */
   chain: number;
+  /** Fuerza (0..1) segun matices, reguladores y acentos. */
+  vel: number;
+  /** Fraccion de la duracion que suena (staccato < 1). */
+  gate: number;
+  /** Pentagrama (orden real) al que pertenece. */
+  staff: number;
 }
 
-export function flatten(s: Score, order?: number[]): FlatEv[] {
+function flattenRows(rows: Ev[][], order?: number[]): FlatEv[] {
   const out: FlatEv[] = [];
   let t = 0;
-  for (const mi of order ?? s.measures.map((_, i) => i)) {
-    s.measures[mi].forEach((ev, i) => {
-      out.push({ ev, m: mi, i, start: t, tiedFromPrev: false, chain: evTicks(ev) });
+  for (const mi of order ?? rows.map((_, i) => i)) {
+    rows[mi].forEach((ev, i) => {
+      out.push({ ev, m: mi, i, start: t, tiedFromPrev: false, chain: evTicks(ev), vel: DEFAULT_LEVEL, gate: 1, staff: 0 });
       t += evTicks(ev);
     });
   }
@@ -259,11 +435,57 @@ export function flatten(s: Score, order?: number[]): FlatEv[] {
     if (k + 1 < out.length && joins(out[k].ev, out[k + 1].ev)) out[k].chain += out[k + 1].chain;
     if (k > 0 && joins(out[k - 1].ev, out[k].ev)) out[k].tiedFromPrev = true;
   }
+  // matices y reguladores
+  let level = DEFAULT_LEVEL;
+  for (let i = 0; i < out.length; i++) {
+    const ev = out[i].ev;
+    if (ev.dyn) level = DYN_LEVEL[ev.dyn];
+    if (ev.hp === "cresc" || ev.hp === "dim") {
+      let j = i + 1;
+      while (j < out.length && !out[j].ev.dyn && !out[j].ev.hp) j++;
+      const end = j < out.length ? out[j] : null;
+      const target = end?.ev.dyn
+        ? DYN_LEVEL[end.ev.dyn]
+        : ev.hp === "cresc"
+          ? Math.min(1, level + 0.25)
+          : Math.max(0.2, level - 0.25);
+      const t0 = out[i].start;
+      const t1 = end ? end.start : out[out.length - 1].start + evTicks(out[out.length - 1].ev);
+      for (let k = i; k < (end ? j : out.length); k++) {
+        const f = t1 > t0 ? (out[k].start - t0) / (t1 - t0) : 1;
+        out[k].vel = level + (target - level) * f;
+      }
+      level = target;
+      i = (end ? j : out.length) - 1;
+      // el evento final conserva su propio matiz (se trata en la siguiente vuelta)
+      continue;
+    }
+    out[i].vel = level;
+  }
+  for (const f of out) {
+    if (f.ev.art === "acc") f.vel = Math.min(1, f.vel * 1.25);
+    if (f.ev.art === "stac") f.gate = 0.5;
+  }
   return out;
 }
 
-/** Lo que suena: igual que `flatten` pero siguiendo las repeticiones. */
-export const flattenPlay = (s: Score) => flatten(s, playOrder(s));
+/**
+ * Eventos en orden de tiempo. `sel` = pentagramas (orden real) que se incluyen; si se
+ * omite, solo el activo. Los pentagramas elegidos se mezclan sobre el mismo eje de tiempo.
+ */
+export function flatten(s: Score, order?: number[], sel?: number[]): FlatEv[] {
+  const rows = staffRows(s);
+  const ks = (sel ?? [activeOf(s)]).filter((k, i, a) => k >= 0 && k < rows.length && a.indexOf(k) === i).sort((a, b) => a - b);
+  const parts = ks.map((k) => flattenRows(rows[k], order).map((f) => ({ ...f, staff: k })));
+  if (parts.length === 1) return parts[0];
+  return parts.flat().sort((a, b) => a.start - b.start || a.staff - b.staff);
+}
+
+/** Lo que suena, siguiendo las repeticiones. `sel` = pentagramas que suenan (por defecto, todos). */
+export const flattenPlay = (s: Score, sel?: number[]) => flatten(s, playOrder(s), sel ?? staffRows(s).map((_, i) => i));
+
+/** Pentagramas con contenido sonoro entre los elegidos. */
+export const allStaves = (s: Score) => staffRows(s).map((_, i) => i);
 
 export type EditResult = { ok: true; score: Score } | { ok: false; left: number; why?: "tuplet" };
 
@@ -357,8 +579,9 @@ export function endCursor(s: Score): { m: number; slot: number } {
 export function reflow(s: Score, beats: number, beatType: 2 | 4 | 8, pickup: number | undefined = s.pickup): Score {
   const cap = (beats * 1920) / beatType;
   const pk = pickup && pickup > 0 && pickup < cap ? pickup : 0;
+  const reflowRows = (rows: Ev[][]): Ev[][] => {
   // unidades indivisibles: un evento suelto o un tresillo completo
-  const raw = s.measures.flat();
+  const raw = rows.flat();
   const units: Ev[][] = [];
   for (let i = 0; i < raw.length; ) {
     const e = raw[i];
@@ -401,8 +624,10 @@ export function reflow(s: Score, beats: number, beatType: 2 | 4 | 8, pickup: num
     ms[ms.length - 1].push(...u);
     t += d;
   }
-  const out = { ...s, beats, beatType, measures: ms, pickup: pk || undefined };
-  return normalize(out);
+  return ms;
+  };
+  const out = { ...s, beats, beatType, measures: reflowRows(s.measures), pickup: pk || undefined };
+  return normalize(withOthers(out, mapOthers(s, reflowRows)));
 }
 
 // ---------------------------------------------------------------- operaciones con compases
@@ -457,12 +682,18 @@ export function pasteMeasures(s: Score, at: number, clip: Clip): MeasureOp {
   );
   const ms = s.measures.map((x) => x.slice());
   ms.splice(pos, 0, ...rows);
+  // los demas pentagramas reciben compases vacios en el mismo sitio
+  const others = mapOthers(s, (r) => {
+    const x = r.map((m) => m.slice());
+    x.splice(pos, 0, ...rows.map((): Ev[] => []));
+    return x;
+  });
   const marks = shiftMarks(s.marks, pos, rows.length);
   clip.marks.forEach((mk, i) => {
     if (mk.repStart || mk.repEnd || mk.volta) marks[pos + i] = { ...mk };
     else delete marks[pos + i];
   });
-  return { ok: true, score: normalize({ ...s, measures: ms, marks }), at: pos, n: rows.length };
+  return { ok: true, score: normalize(withOthers({ ...s, measures: ms, marks }, others)), at: pos, n: rows.length };
 }
 
 export const insertEmptyMeasures = (s: Score, at: number, n = 1): MeasureOp =>
@@ -475,13 +706,18 @@ export function deleteMeasures(s: Score, a: number, b: number): Score {
   const n = hi - lo + 1;
   const ms = s.measures.map((x) => x.slice());
   ms.splice(lo, n);
+  const others = mapOthers(s, (r) => {
+    const x = r.map((m) => m.slice());
+    x.splice(lo, n);
+    return x;
+  });
   const marks: Record<number, Mark> = {};
   for (const [k, v] of Object.entries(s.marks ?? {})) {
     const i = Number(k);
     if (i < lo) marks[i] = v;
     else if (i > hi) marks[i - n] = v;
   }
-  return normalize({ ...s, measures: ms, marks, pickup: lo === 0 ? undefined : s.pickup });
+  return normalize(withOthers({ ...s, measures: ms, marks, pickup: lo === 0 ? undefined : s.pickup }, others));
 }
 
 /** Vacia el contenido de los compases, conservando las marcas. */
@@ -521,8 +757,9 @@ export function sanitize(raw: any): Score {
     if (!gids.has(g)) gids.set(g, newId());
     return gids.get(g) as number;
   };
-  const ms: Ev[][] = Array.isArray(raw?.measures)
-    ? raw.measures.map((m: any) =>
+  const parseRows = (rawRows: any): Ev[][] =>
+    Array.isArray(rawRows)
+    ? rawRows.map((m: any) =>
         (Array.isArray(m) ? m : [])
           .filter((e: any) => e && dursOk(e.dur))
           .map((e: any): Ev => {
@@ -540,10 +777,18 @@ export function sanitize(raw: any): Score {
                 : null,
               ...(e.tie ? { tie: true } : {}),
               ...(tup !== undefined ? { tup } : {}),
+              ...(DYNS.includes(e.dyn) ? { dyn: e.dyn } : {}),
+              ...(e.hp === "cresc" || e.hp === "dim" || e.hp === "stop" ? { hp: e.hp } : {}),
+              ...(ARTS.includes(e.art) && e.pitch ? { art: e.art } : {}),
+              ...(e.ferm ? { ferm: true } : {}),
+              ...(typeof e.chord === "string" && e.chord.trim() ? { chord: e.chord.trim().slice(0, 24) } : {}),
+              ...(typeof e.lyric === "string" && e.lyric.trim() ? { lyric: e.lyric.trim().slice(0, 32) } : {}),
             };
           }),
       )
     : base.measures;
+  const ms: Ev[][] = parseRows(raw?.measures);
+  const oth: Ev[][][] = Array.isArray(raw?.others) ? raw.others.slice(0, MAX_STAVES - 1).map(parseRows) : [];
   const marks: Record<number, Mark> = {};
   if (raw?.marks && typeof raw.marks === "object") {
     for (const [k, v] of Object.entries<any>(raw.marks)) {
@@ -562,19 +807,37 @@ export function sanitize(raw: any): Score {
     beatType: bt,
     fifths: Math.min(7, Math.max(-7, Math.round(Number(raw?.fifths) || 0))),
     measures: ms,
+    ...(oth.length
+      ? {
+          others: oth,
+          ...(Number.isInteger(raw?.active) && raw.active > 0 ? { active: Math.min(raw.active, oth.length) } : {}),
+          ...(Array.isArray(raw?.staffNames) ? { staffNames: raw.staffNames.slice(0, MAX_STAVES).map((n: unknown) => (typeof n === "string" ? n.slice(0, 24) : "")) } : {}),
+        }
+      : {}),
+    ...(isClef(raw?.clef) && raw.clef !== "g" ? { clef: raw.clef as Clef } : {}),
+    ...(Number.isInteger(raw?.transpose) && raw.transpose !== 0 && Math.abs(raw.transpose) <= 24 ? { transpose: raw.transpose as number } : {}),
   });
 }
 
 /** Lista plana para el exportador MIDI de Rust: ticks + nota (null = silencio). */
-export function toMidiPayload(s: Score) {
+export function toMidiPayload(s: Score, sel?: number[]) {
+  const ks = (sel ?? allStaves(s)).filter((k, i, a) => k >= 0 && k < staffCount(s) && a.indexOf(k) === i).sort((a, b) => a - b);
+  // una pista por pentagrama; las notas ligadas se funden en una sola
+  const tracks = ks.map((k) =>
+    flatten(s, playOrder(s), [k])
+      .filter((f) => !f.tiedFromPrev)
+      .map((f) => ({
+        midi: f.ev.pitch ? midiOf(f.ev.pitch) + (s.transpose ?? 0) : null,
+        ticks: f.chain,
+        vel: Math.round(30 + f.vel * 80),
+      })),
+  );
   return {
     title: s.title,
     tempo: s.tempo,
     beats: s.beats,
     beat_type: s.beatType,
-    // las notas ligadas se funden en una sola
-    events: flattenPlay(s)
-      .filter((f) => !f.tiedFromPrev)
-      .map((f) => ({ midi: f.ev.pitch ? midiOf(f.ev.pitch) : null, ticks: f.chain })),
+    events: tracks[0] ?? [],
+    extra_tracks: tracks.slice(1),
   };
 }

@@ -1,6 +1,6 @@
 // Exportacion a MusicXML 3.1 (partwise): una parte, una voz. Lo abren Finale, MuseScore, Sibelius, Dorico...
 
-import { Dur, Ev, PPQ, Score, capOf, evTicks, markOf } from "./model";
+import { CLEFS, Dur, Ev, PPQ, Score, capOf, clefOf, evTicks, markOf, staffRows } from "./model";
 
 const STEPS = "CDEFGAB";
 const TYPE: Record<Dur, string> = { w: "whole", h: "half", q: "quarter", e: "eighth", s: "16th" };
@@ -8,11 +8,20 @@ const TYPE: Record<Dur, string> = { w: "whole", h: "half", q: "quarter", e: "eig
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+/** Descompone un cifrado ("Bbm7/F") en raiz, calidad y bajo; null si no se reconoce. */
+function parseChord(c: string) {
+  const m = /^([A-G])([#b\u266f\u266d]?)([^/]*)(?:\/([A-G])([#b\u266f\u266d]?))?$/.exec(c.trim());
+  if (!m) return null;
+  const alt = (a: string) => (a === "#" || a === "\u266f" ? 1 : a === "b" || a === "\u266d" ? -1 : 0);
+  return { root: m[1], ralter: alt(m[2]), kind: m[3], bass: m[4], balter: alt(m[5] ?? "") };
+}
+
 export function scoreToMusicXml(score: Score): string {
   // se descartan los compases vacios del final (siempre sobra uno), pero se conserva al menos uno
+  const rows = staffRows(score);
   let last = score.measures.length - 1;
-  while (last > 0 && score.measures[last].length === 0) last--;
-  const measures = score.measures.slice(0, last + 1);
+  while (last > 0 && rows.every((r) => r[last].length === 0)) last--;
+  const partName = (k: number) => score.staffNames?.[k]?.trim() || (rows.length > 1 ? `Pentagrama ${k + 1}` : "Melodía");
 
   const o: string[] = [];
   o.push('<?xml version="1.0" encoding="UTF-8"?>');
@@ -20,10 +29,15 @@ export function scoreToMusicXml(score: Score): string {
   o.push('<score-partwise version="3.1">');
   if (score.title.trim()) o.push(`  <work><work-title>${esc(score.title.trim())}</work-title></work>`);
   o.push('  <identification><encoding><software>Note Composer</software></encoding></identification>');
-  o.push('  <part-list><score-part id="P1"><part-name>Melodía</part-name></score-part></part-list>');
-  o.push('  <part id="P1">');
+  o.push(`  <part-list>${rows.map((_, k) => `<score-part id="P${k + 1}"><part-name>${esc(partName(k))}</part-name></score-part>`).join("")}</part-list>`);
+  rows.forEach((row, pk) => {
+  const measures = row.slice(0, last + 1);
+  o.push(`  <part id="P${pk + 1}">`);
 
   let tieIn = false; // la nota anterior estaba ligada a esta
+  let wedge = false; // hay un regulador abierto
+  let lyricOpen = false; // la silaba anterior terminaba en guion
+  const dir = (inner: string, place = "below") => `      <direction placement="${place}"><direction-type>${inner}</direction-type></direction>`;
   measures.forEach((m, mi) => {
     const mk = markOf(score, mi);
     const prevV = mi > 0 ? markOf(score, mi - 1).volta : undefined;
@@ -34,8 +48,14 @@ export function scoreToMusicXml(score: Score): string {
       o.push(`        <divisions>${PPQ}</divisions>`);
       o.push(`        <key><fifths>${score.fifths}</fifths></key>`);
       o.push(`        <time><beats>${score.beats}</beats><beat-type>${score.beatType}</beat-type></time>`);
-      o.push("        <clef><sign>G</sign><line>2</line></clef>");
+      const cf = CLEFS[clefOf(score)];
+      o.push(`        <clef><sign>${cf.sign}</sign><line>${cf.line}</line></clef>`);
+      if (score.transpose) {
+        const oc = Math.trunc(score.transpose / 12);
+        o.push(`        <transpose><chromatic>${score.transpose - oc * 12}</chromatic>${oc ? `<octave-change>${oc}</octave-change>` : ""}</transpose>`);
+      }
       o.push("      </attributes>");
+      if (pk === 0)
       o.push(
         `      <direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>${Math.round(score.tempo)}</per-minute></metronome></direction-type><sound tempo="${Math.round(score.tempo)}"/></direction>`,
       );
@@ -54,6 +74,26 @@ export function scoreToMusicXml(score: Score): string {
       const tupFirst = !!e.tup && m[i - 1]?.tup !== e.tup;
       const tupLast = !!e.tup && m[i + 1]?.tup !== e.tup;
       const tieOut = !!e.tie && !!e.pitch;
+      // cifrado, matiz y reguladores van antes de la nota
+      if (e.chord) {
+        const ch = parseChord(e.chord);
+        if (ch) {
+          o.push(
+            `      <harmony><root><root-step>${ch.root}</root-step>${ch.ralter ? `<root-alter>${ch.ralter}</root-alter>` : ""}</root><kind text="${esc(ch.kind)}">other</kind>` +
+              (ch.bass ? `<bass><bass-step>${ch.bass}</bass-step>${ch.balter ? `<bass-alter>${ch.balter}</bass-alter>` : ""}</bass>` : "") +
+              "</harmony>",
+          );
+        } else o.push(dir(`<words>${esc(e.chord)}</words>`, "above"));
+      }
+      if (wedge && (e.dyn || e.hp)) {
+        o.push(dir('<wedge type="stop"/>'));
+        wedge = false;
+      }
+      if (e.dyn) o.push(dir(`<dynamics><${e.dyn}/></dynamics>`));
+      if (e.hp === "cresc" || e.hp === "dim") {
+        o.push(dir(`<wedge type="${e.hp === "cresc" ? "crescendo" : "diminuendo"}"/>`));
+        wedge = true;
+      }
       const n: string[] = ["      <note>"];
       if (e.pitch) {
         const p = e.pitch;
@@ -75,12 +115,25 @@ export function scoreToMusicXml(score: Score): string {
       if (e.pitch && tieOut) nots.push('<tied type="start"/>');
       if (tupFirst) nots.push('<tuplet type="start" bracket="yes"/>');
       if (tupLast) nots.push('<tuplet type="stop"/>');
+      if (e.art) nots.push(`<articulations><${{ stac: "staccato", acc: "accent", ten: "tenuto" }[e.art]}/></articulations>`);
+      if (e.ferm) nots.push("<fermata/>");
       if (nots.length) n.push(`        <notations>${nots.join("")}</notations>`);
+      if (e.lyric && e.pitch) {
+        const hy = /-$/.test(e.lyric.trim());
+        const txt = e.lyric.trim().replace(/-$/, "");
+        const syl = hy ? (lyricOpen ? "middle" : "begin") : lyricOpen ? "end" : "single";
+        n.push(`        <lyric number="1"><syllabic>${syl}</syllabic><text>${esc(txt)}</text></lyric>`);
+        lyricOpen = hy;
+      } else if (e.pitch) lyricOpen = false;
       n.push("      </note>");
       o.push(n.join("\n"));
       tieIn = tieOut;
     });
     if (m.length === 0) tieIn = false;
+    if (wedge && mi === measures.length - 1) {
+      o.push(dir('<wedge type="stop"/>'));
+      wedge = false;
+    }
     {
       const parts: string[] = [];
       if (mk.repEnd) parts.push("<bar-style>light-heavy</bar-style>");
@@ -91,6 +144,7 @@ export function scoreToMusicXml(score: Score): string {
     o.push("    </measure>");
   });
   o.push("  </part>");
+  });
   o.push("</score-partwise>");
   return o.join("\n") + "\n";
 }

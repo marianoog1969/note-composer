@@ -1,7 +1,7 @@
 [package]
 name = "note-composer"
-version = "0.3.0"
-description = "Editor de partituras de una voz con exportacion a MIDI y PDF"
+version = "0.5.1"
+description = "Editor de partituras con varios pentagramas y exportacion a MIDI, PDF y MusicXML"
 edition = "2021"
 
 [build-dependencies]

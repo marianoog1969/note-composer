@@ -32,6 +32,23 @@ GLYPHS = {
     "rest16th": 0xE4E7,
     "metNoteQuarterUp": 0xE1D5,
     "tuplet3": 0xE883,
+    "fClef": 0xE062,
+    "cClef": 0xE05C,
+    "dynP": 0xE520,
+    "dynMezzo": 0xE521,
+    "dynF": 0xE522,
+    "dynPP": 0xE52B,
+    "dynMP": 0xE52C,
+    "dynMF": 0xE52D,
+    "dynFF": 0xE52F,
+    "articAccentAbove": 0xE4A0,
+    "articAccentBelow": 0xE4A1,
+    "articStaccatoAbove": 0xE4A2,
+    "articStaccatoBelow": 0xE4A3,
+    "articTenutoAbove": 0xE4A4,
+    "articTenutoBelow": 0xE4A5,
+    "fermataAbove": 0xE4C0,
+    "fermataBelow": 0xE4C1,
 }
 for i in range(10):
     GLYPHS[f"timeSig{i}"] = 0xE080 + i

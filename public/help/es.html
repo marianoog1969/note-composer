@@ -27,8 +27,8 @@ td:first-child{white-space:nowrap;width:1%}
 @media(max-width:760px){.wrap{grid-template-columns:1fr}nav{position:static}main{padding:4px 16px 24px}}
 @media print{nav{display:none}.wrap{display:block;padding:0}main{border:0}}
 </style></head>
-<body><div class="wrap"><nav><b>Índice</b><a href="#inicio">Primeros pasos</a><a href="#notas">Escribir notas y silencios</a><a href="#editar">Editar</a><a href="#barras">Barras, ligaduras y tresillos</a><a href="#compases">Compases, anacrusa y repeticiones</a><a href="#compas">Compás, tonalidad y tempo</a><a href="#nombres">Nombres de las notas</a><a href="#sonido">Sonido e instrumentos</a><a href="#guardar">Guardar y abrir</a><a href="#exportar">Exportar</a><a href="#atajos">Atajos de teclado</a><a href="#limites">Limitaciones</a></nav>
-<main><h1>Note Composer · Ayuda</h1><p class="lead">Editor de partituras de una voz: escribe una melodía, escúchala y expórtala a PDF, MIDI, MusicXML, audio o imagen.</p><h2 id="inicio">Primeros pasos</h2>
+<body><div class="wrap"><nav><b>Índice</b><a href="#inicio">Primeros pasos</a><a href="#notas">Escribir notas y silencios</a><a href="#editar">Editar</a><a href="#barras">Barras, ligaduras y tresillos</a><a href="#pentagramas">Varios pentagramas</a><a href="#compases">Compases, anacrusa y repeticiones</a><a href="#expresion">Expresión, acordes y letra</a><a href="#claves">Claves y transposición</a><a href="#compas">Compás, tonalidad y tempo</a><a href="#nombres">Nombres de las notas</a><a href="#sonido">Sonido e instrumentos</a><a href="#importar">Importar MusicXML</a><a href="#guardar">Guardar y abrir</a><a href="#exportar">Exportar</a><a href="#atajos">Atajos de teclado</a><a href="#limites">Limitaciones</a></nav>
+<main><h1>Note Composer · Ayuda</h1><p class="lead">Editor de partituras: escribe una melodía, escúchala y expórtala a PDF, MIDI, MusicXML, audio o imagen.</p><h2 id="inicio">Primeros pasos</h2>
 <p>La pantalla tiene tres zonas: <b>herramientas</b> a la izquierda, la <b>partitura</b> en el centro y las <b>propiedades</b> a la derecha. Arriba están los iconos de archivo y exportación. Los dos paneles laterales se pliegan con las flechas ‹ ›.</p>
 <img src="img/ui-es.png" alt="Pantalla principal de Note Composer">
 <ol><li>Elige la duración (por ejemplo <b>negra</b>, tecla <kbd>3</kbd>).</li>
@@ -58,9 +58,32 @@ td:first-child{white-space:nowrap;width:1%}
 <p>Selecciona una nota y pulsa <kbd>L</kbd> (o el botón de la ligadura) para unirla con la siguiente. Solo se pueden ligar <b>dos notas iguales seguidas</b>; también cruza la barra de compás. Al reproducir y en el MIDI suenan como una sola nota larga. Volver a pulsar <kbd>L</kbd> la quita, y cambiar la altura de una de las dos también.</p>
 <h3>Tresillos</h3>
 <p>Pulsa <kbd>T</kbd> (o el botón del 3) y escribe una nota: se crea un tresillo de <b>tres huecos</b> (la nota y dos silencios). La selección pasa sola al siguiente hueco; escribe una letra en cada silencio. Si las tres notas llevan barra se muestra solo el número 3; si no, un corchete.</p>
-<ul><li>Cambiar la duración de uno cambia las tres.</li><li>Pulsa <kbd>T</kbd> con un tresillo seleccionado para deshacerlo.</li><li>No admite puntillo ni se puede insertar una nota en medio.</li></ul><h2 id="sonido-propio">SoundFont propio y título</h2>
+<ul><li>Cambiar la duración de uno cambia las tres.</li><li>Pulsa <kbd>T</kbd> con un tresillo seleccionado para deshacerlo.</li><li>No admite puntillo ni se puede insertar una nota en medio.</li></ul><h2 id="expresion">Expresión, acordes y letra</h2>
+<p>Selecciona una nota (o un silencio) y usa la sección <b>Expresión</b> del panel izquierdo:</p>
+<ul><li><b>Matices</b> <code>pp p mp mf f ff</code>: se escriben bajo el pentagrama y valen hasta el siguiente matiz. Pulsar de nuevo el mismo matiz lo quita. Cambian el volumen de la reproducción, del audio exportado y del MIDI.</li>
+<li><b>Reguladores</b> <code>&lt;</code> (crescendo) y <code>&gt;</code> (diminuendo): empiezan en la nota seleccionada y terminan en el siguiente matiz, en un evento marcado con <code>×</code> (fin del regulador) o, si no hay, al final de la obra. En la reproducción el volumen sube o baja gradualmente.</li>
+<li><b>Articulaciones</b>: staccato (suena la mitad), acento (más fuerte), tenuto y fermata. La fermata también va en silencios; solo se dibuja, no alarga la reproducción.</li></ul>
+<p>En el panel derecho, bajo <b>Selección</b>, tienes dos campos:</p>
+<ul><li><b>Acorde</b>: texto libre (Am7, C/G, Bb, F#m). Se dibuja sobre el pentagrama y se exporta como cifrado a MusicXML.</li>
+<li><b>Letra</b>: una sílaba por nota. Termina con <code>-</code> si la palabra continúa (Ho-, la). Con <kbd>Tab</kbd> se guarda y se pasa a la nota siguiente, para escribir toda la letra seguida.</li></ul>
+<h2 id="claves">Claves y transposición</h2>
+<p>En el panel derecho, <b>Obra</b>:</p>
+<ul><li><b>Clave</b>: Sol, Fa, Do en 3.ª (viola) o Do en 4.ª (tenor). Solo cambia cómo se escribe; las notas siguen siendo las mismas. Se usa el rango Do2–Do7.</li>
+<li><b>Instrumento transpositor</b>: para clarinete, trompeta, saxos, trompa, guitarra… escribes las notas como las lee el músico y la reproducción, el MIDI y el audio suenan transportados. En MusicXML se exporta con su etiqueta de transposición.</li>
+<li><b>Transponer notas</b>: cambia de verdad las notas escritas y la armadura (por ejemplo, subir un tono: Do Mi Sol pasa a Re Fa# La, con dos sostenidos).</li></ul>
+<h2 id="sonido-propio">SoundFont propio y título</h2>
 <p><b>Título:</b> pulsa «+ Añadir título» sobre la partitura o haz doble clic en la cabecera; también se edita en el panel derecho (Obra). Aparece centrado arriba y se usa como nombre de archivo al exportar.</p>
 <p><b>SoundFont propio:</b> en el panel derecho, Sonido → «Cargar SoundFont (.sf2)…». Elige el archivo y luego el preset (instrumento) que quieras. Se usan las notas La2–Re#7, con bucle si la muestra lo tiene. No se guarda entre sesiones: hay que volver a cargarlo. No admite .sf3 comprimido.</p>
+<h2 id="pentagramas">Varios pentagramas</h2>
+<p>Una partitura puede tener hasta 6 pentagramas (por ejemplo, dos gaitas). Todos comparten compás, tonalidad, tempo, anacrusa y repeticiones, y las notas que suenan a la vez quedan alineadas.</p>
+<img src="img/staves.png" alt="Dos pentagramas">
+<ul><li>En el panel derecho, <b>Pentagramas → + Añadir pentagrama</b>. Haz clic en cualquier pentagrama (o en su número) para escribir en él; el activo se marca en azul. Puedes ponerles nombre.</li>
+<li><b>Elegir qué suena:</b> la casilla <b>♪</b> de cada pentagrama indica si suena. Con uno marcado suena solo ese; con varios, todos a la vez y sincronizados. El botón <b>S</b> deja solo ese pentagrama. Vale para <b>Reproducir</b>, <b>WAV</b>, <b>MP3</b> y <b>MIDI</b>. Si desmarcas todos, no se reproduce nada.</li>
+<li>Insertar, borrar o cambiar de compás afecta a todos los pentagramas; copiar, pegar, vaciar y las notas actúan solo sobre el pentagrama activo.</li>
+<li>El MIDI lleva una pista y un canal por pentagrama; el MusicXML, una parte por pentagrama.</li>
+<li>La × elimina un pentagrama (Ctrl+Z lo recupera).</li></ul>
+<h2 id="importar">Importar MusicXML</h2>
+<p>Con <b>Abrir</b> también puedes elegir un archivo <code>.musicxml</code> o <code>.xml</code> (de Finale, MuseScore, Sibelius, Dorico...; los <code>.mxl</code> comprimidos hay que exportarlos sin comprimir). Cada parte y cada pentagrama pasan a ser un pentagrama. Se conservan notas, tresillos, ligaduras, matices, articulaciones, acordes, letra, anacrusa y repeticiones. Se simplifica lo que Note Composer no admite y se muestra un aviso: varias voces en un pentagrama (se queda la principal), acordes (la nota más aguda), notas de adorno y cambios de compás a mitad de obra. El archivo se abre como obra nueva; guárdalo como <code>.ncomp</code>.</p>
 <h2 id="compases">Compases, anacrusa y repeticiones</h2>
 <h3>Seleccionar, copiar y pegar compases</h3>
 <ul><li><b>Mayús + clic</b> en un compás lo selecciona; otro Mayús + clic amplía la selección hasta ese compás. También puedes usar <kbd>Mayús</kbd>+<kbd>←</kbd> <kbd>→</kbd> a partir de una nota seleccionada.</li>
@@ -105,5 +128,5 @@ td:first-child{white-space:nowrap;width:1%}
 <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd></td><td>Deshacer / rehacer</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Mayús</kbd>+<kbd>S</kbd> / <kbd>O</kbd></td><td>Guardar / guardar como / abrir</td></tr>
 <tr><td><kbd>?</kbd> · <kbd>F1</kbd></td><td>Atajos · esta ayuda</td></tr></table><h2 id="limites">Limitaciones</h2>
-<ul><li>Una sola voz y clave de Sol.</li><li>Los tresillos son solo de 3:2 y sin puntillo.</li><li>Las ligaduras unen solo notas iguales consecutivas (no hay ligaduras de expresión).</li><li>No hay dinámicas, acentos ni letra.</li></ul>
+<ul><li>Una sola voz por pentagrama (hasta 6 pentagramas); la clave y la transposición valen para toda la obra.</li><li>No hay cambios de compás ni de tonalidad a mitad de obra, ni segno, coda o D.S.</li><li>Los tresillos son solo de 3:2 y sin puntillo.</li><li>Las ligaduras unen solo notas iguales consecutivas (no hay ligaduras de expresión).</li><li>La fermata no alarga la reproducción y los reguladores no se pueden mover a mano.</li></ul>
 <p class="lead">Note Composer · símbolos de la fuente Bravura (OFL) · instrumentos FluidR3_GM (CC BY 3.0) · MP3 con lamejs (LGPL).</p></main></div></body></html>

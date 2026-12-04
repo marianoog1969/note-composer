@@ -68,11 +68,13 @@ interface Props {
   ghost: { x: number; y: number } | null;
   caret?: { x: number; y: number } | null;
   msel?: { a: number; b: number } | null;
+  /** Pentagrama que se edita (el que lleva la seleccion de compases). */
+  staff?: number;
   onClick: (loc: Loc | null, shift: boolean) => void;
   onHover: (loc: Loc | null) => void;
 }
 
-export function ScoreView({ layout, zoom, sel, playing, ghost, caret, msel, onClick, onHover }: Props) {
+export function ScoreView({ layout, zoom, sel, playing, ghost, caret, msel, staff = 0, onClick, onHover }: Props) {
   const toLoc = (e: React.MouseEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     return locate(layout, (e.clientX - r.left) / zoom, (e.clientY - r.top) / zoom);
@@ -115,13 +117,14 @@ export function ScoreView({ layout, zoom, sel, playing, ghost, caret, msel, onCl
         const si = owner.get(id);
         if (si === undefined) return null;
         const s = layout.systems[si];
-        const e = s.measures.flatMap((m) => m.events).find((x) => x.id === id);
-        if (!e) return null;
+        const mm = s.measures.find((m) => m.events.some((x) => x.id === id));
+        const e = mm?.events.find((x) => x.id === id);
+        if (!mm || !e) return null;
         return (
           <rect
             key={k}
             x={e.x - 16}
-            y={s.y + STAFF_TOP - 24}
+            y={s.y + mm.dy + STAFF_TOP - 24}
             width={32}
             height={SYS_H - STAFF_TOP - 20}
             rx={6}
@@ -134,12 +137,12 @@ export function ScoreView({ layout, zoom, sel, playing, ghost, caret, msel, onCl
       {msel &&
         layout.systems.flatMap((sys, si) =>
           sys.measures
-            .filter((m) => m.index >= Math.min(msel.a, msel.b) && m.index <= Math.max(msel.a, msel.b))
+            .filter((m) => m.staff === staff && m.index >= Math.min(msel.a, msel.b) && m.index <= Math.max(msel.a, msel.b))
             .map((m) => (
               <rect
                 key={`ms${si}-${m.index}`}
                 x={m.x0}
-                y={sys.y + STAFF_TOP - 30}
+                y={sys.y + m.dy + STAFF_TOP - 30}
                 width={m.x1 - m.x0}
                 height={130}
                 rx={4}

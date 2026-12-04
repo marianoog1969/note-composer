@@ -8,10 +8,28 @@ import { DotIcon, DurIcon, ExportIcon, GlyphIcon, HelpIcon, InfoIcon, KeysIcon, 
 import { Lang, STR, detectLang } from "./i18n";
 import { exportMidi, isTauri, nameOf, openTextFile, saveBytes, saveText, saveTextAs, writeTextTo } from "./io";
 import { scoreToMusicXml } from "./musicxml";
+import { importMusicXml } from "./musicxmlimport";
 import { scoreToPng, scoreToSvg } from "./svg";
 import { Loc, eventPos, layoutScore } from "./layout";
 import {
+  CLEFS,
+  CLEF_IDS,
+  MAX_STAVES,
+  activeOf,
+  addStaff,
+  allStaves,
+  removeStaff,
+  setActiveStaff,
+  staffCount,
+  staffRows,
+  DYNS,
   DURS,
+  TRANSPOSITIONS,
+  Art,
+  Clef,
+  Dyn,
+  clefOf,
+  transposeScore,
   Dur,
   Ev,
   FlatEv,
@@ -293,8 +311,11 @@ export default function App() {
   const [msel, setMsel] = useState<{ a: number; b: number } | null>(null);
   const clipRef = useRef<Clip | null>(null);
   const [hasClip, setHasClip] = useState(false);
-  const json = useMemo(() => JSON.stringify(score), [score]);
-  const hasNotes = score.measures.some((m) => m.length > 0);
+  // pentagramas que NO suenan (los demas suenan); se reinicia al cambiar su numero
+  const [muted, setMuted] = useState<number[]>([]);
+  // el pentagrama activo no cuenta como cambio del documento
+  const json = useMemo(() => JSON.stringify(setActiveStaff(score, 0)), [score]);
+  const hasNotes = staffRows(score).some((r) => r.some((m) => m.length > 0));
   const needsSave = json !== savedJson && (hasNotes || savedJson !== null);
   const ser = (sc: Score) => JSON.stringify(sc, null, 1);
   const fileLabel = file.name ?? t.untitled;
@@ -372,6 +393,20 @@ export default function App() {
     if (sel !== null && !selPos) setSel(null);
   }, [sel, selPos]);
 
+  // expresion: matices, reguladores, articulaciones, acorde y letra de la nota seleccionada
+  const setField = (patch: Partial<Ev>) => {
+    if (selEv) applyUpdate(selEv.id, (e) => ({ ...e, ...patch }));
+  };
+  const toggleDyn = (d: Dyn) => setField({ dyn: selEv?.dyn === d ? undefined : d });
+  const toggleHp = (h: "cresc" | "dim" | "stop") => setField({ hp: selEv?.hp === h ? undefined : h });
+  const toggleArt = (a: Art) => setField({ art: selEv?.art === a ? undefined : a });
+  const lyricFocus = useRef(false);
+  const nextNoteId = (id: number) => {
+    const fl = flatten(score);
+    const k = fl.findIndex((f) => f.ev.id === id);
+    return fl.slice(k + 1).find((f) => f.ev.pitch)?.ev.id ?? null;
+  };
+
   const select = (id: number | null) => {
     setSel(id);
     if (id === null) return;
@@ -380,8 +415,15 @@ export default function App() {
     const ev = score.measures[f.m][f.i];
     setDur(ev.dur);
     setDots(ev.dots);
-    if (ev.pitch) player.beep(midiOf(ev.pitch));
+    if (ev.pitch) player.beep(midiOf(ev.pitch), score.transpose ?? 0);
   };
+
+  useEffect(() => {
+    if (lyricFocus.current && sel !== null) {
+      lyricFocus.current = false;
+      window.setTimeout(() => document.getElementById("lyric-in")?.focus(), 0);
+    }
+  }, [sel]);
 
   // desplazar la vista hasta la nota seleccionada o en reproduccion
   useEffect(() => {
@@ -436,7 +478,7 @@ export default function App() {
     setSel(evs.length > 1 && evs[0].pitch ? evs[1].id : evs[0].id);
     setAcc(null);
     setTripletMode(false);
-    if (ev.pitch) player.beep(midiOf(ev.pitch));
+    if (ev.pitch) player.beep(midiOf(ev.pitch), score.transpose ?? 0);
   };
 
   /** Donde se inserta lo que se escribe con el teclado: tras la seleccion o al final. */
@@ -455,7 +497,7 @@ export default function App() {
   const refPos = () => {
     if (selEv?.pitch) return posOf(selEv.pitch);
     const last = [...flatten(score)].reverse().find((f) => f.ev.pitch);
-    return last?.ev.pitch ? posOf(last.ev.pitch) : 30; // Mi4: la primera nota cae en torno al Do central
+    return last?.ev.pitch ? posOf(last.ev.pitch) : CLEFS[clefOf(score)].base; // la primera nota cae en torno a la linea inferior
   };
 
   const typeNote = (step: number) => {
@@ -465,7 +507,7 @@ export default function App() {
       const alter = acc !== null ? acc : keyAlters(score.fifths)[step];
       if (applyUpdate(selEv.id, (e) => ({ ...e, pitch: pitchFromPos(pos, alter) }))) {
         setAcc(null);
-        player.beep(midiOf(pitchFromPos(pos, alter)));
+        player.beep(midiOf(pitchFromPos(pos, alter)), score.transpose ?? 0);
         // en un tresillo, pasa al siguiente hueco para seguir escribiendo
         const nxt = selPos ? score.measures[selPos.m][selPos.i + 1] : undefined;
         if (selEv.tup && nxt?.tup === selEv.tup) setSel(nxt.id);
@@ -499,7 +541,7 @@ export default function App() {
       const def = keyAlters(score.fifths)[pitch.step];
       const next = pitch.alter === v ? def : v;
       if (applyUpdate(selEv.id, (e) => ({ ...e, pitch: { ...pitch, alter: next } }))) {
-        player.beep(midiOf({ ...pitch, alter: next }));
+        player.beep(midiOf({ ...pitch, alter: next }), score.transpose ?? 0);
       }
       return;
     }
@@ -644,10 +686,33 @@ export default function App() {
     const np = clampPos(posOf(selEv.pitch) + d);
     const alter = keyAlters(score.fifths)[((np % 7) + 7) % 7];
     const pitch = pitchFromPos(np, alter);
-    if (applyUpdate(selEv.id, (e) => ({ ...e, pitch }))) player.beep(midiOf(pitch));
+    if (applyUpdate(selEv.id, (e) => ({ ...e, pitch }))) player.beep(midiOf(pitch), score.transpose ?? 0);
   };
 
+  // pentagrama que se edita: al pulsar en otro, se activa y luego se atiende el clic
+  const pendingClick = useRef<{ loc: Loc; shift: boolean } | null>(null);
+  const switchStaff = (k: number) => {
+    setMsel(null);
+    setSel(null);
+    setHist((h) => {
+      const stack = h.stack.slice();
+      stack[h.i] = setActiveStaff(stack[h.i], k);
+      return { ...h, stack };
+    });
+  };
+  useEffect(() => {
+    const p = pendingClick.current;
+    if (p && p.loc.staff === activeOf(score)) {
+      pendingClick.current = null;
+      onScoreClick(p.loc, p.shift);
+    }
+  });
   const onScoreClick = (loc: Loc | null, shift = false) => {
+    if (loc && loc.staff !== activeOf(score)) {
+      pendingClick.current = { loc, shift };
+      switchStaff(loc.staff);
+      return;
+    }
     if (loc && shift) {
       // Mayus + clic: selecciona compases (hasta el compas pulsado)
       setMsel({ a: msel ? msel.a : selPos ? selPos.m : loc.measure, b: loc.measure });
@@ -667,6 +732,10 @@ export default function App() {
   };
 
   // ---------------------------------------------------------------- reproduccion
+  const nStaves = staffCount(score);
+  const playStaves = allStaves(score).filter((k) => !muted.includes(k));
+  const toggleStaffPlay = (k: number) => setMuted((m) => (m.includes(k) ? m.filter((x) => x !== k) : [...m, k]));
+  const soloStaff = (k: number) => setMuted(allStaves(score).filter((x) => x !== k));
   const togglePlay = () => {
     if (player.playing) {
       player.stop();
@@ -674,16 +743,17 @@ export default function App() {
       setPlaying(null);
       return;
     }
-    const flat = flattenPlay(score);
-    if (!flat.length) {
-      flash(t.nothingToPlay);
+    const flat = flattenPlay(score, playStaves);
+    if (!flat.some((f) => f.ev.pitch)) {
+      flash(playStaves.length ? t.nothingToPlay : t.noStaffPlay);
       return;
     }
     const m0 = msel ? Math.min(msel.a, msel.b) : null;
-    const from = Math.max(0, m0 !== null ? flat.findIndex((f) => f.m >= m0) : flat.findIndex((f) => f.ev.id === sel));
+    const startTick = flattenPlay(score, [activeOf(score)]).find((f) => f.ev.id === sel)?.start;
+    const from = Math.max(0, m0 !== null ? flat.findIndex((f) => f.m >= m0) : startTick === undefined ? 0 : flat.findIndex((f) => f.start >= startTick));
     if (loadingInst) flash(t.instLoading);
     try {
-      player.play(score, from, (id) => setPlaying(id), () => setIsPlaying(false));
+      player.play(score, from, (id) => setPlaying(id), () => setIsPlaying(false), playStaves);
       setIsPlaying(true);
     } catch {
       player.stop();
@@ -736,9 +806,18 @@ export default function App() {
   const openFile = () =>
     void guard(async () => {
       try {
-        const f = await openTextFile(filters);
+        const f = await openTextFile([...filters, { name: "MusicXML", extensions: ["musicxml", "xml"] }]);
         if (!f) return;
+        if (f.text.trimStart().startsWith("<")) {
+          // MusicXML: se importa como obra nueva (sin ruta, para no sobrescribir el original)
+          const r = importMusicXml(f.text);
+          resetTo(r.score, { path: null, name: null });
+          setMuted([]);
+          flash(r.warnings.length ? `${t.imported} ${r.warnings.join(" · ")}` : t.imported, r.warnings.length > 0);
+          return;
+        }
         resetTo(sanitize(JSON.parse(f.text)), { path: f.path, name: f.name });
+        setMuted([]);
       } catch {
         flash(t.openError, true);
       }
@@ -754,13 +833,13 @@ export default function App() {
     }
   };
   const doAudio = async (kind: "wav" | "mp3") => {
-    if (!flatten(score).some((f) => f.ev.pitch)) {
-      flash(t.nothingToPlay);
+    if (!flattenPlay(score, playStaves).some((f) => f.ev.pitch)) {
+      flash(playStaves.length ? t.nothingToPlay : t.noStaffPlay);
       return;
     }
     try {
       flash(t.rendering);
-      const buf = await renderScore(score, player.instrument);
+      const buf = await renderScore(score, player.instrument, playStaves);
       const bytes = kind === "wav" ? audioBufferToWav(buf) : audioBufferToMp3(buf);
       const ok = await saveBytes(`${baseName()}.${kind}`, bytes, [{ name: kind.toUpperCase(), extensions: [kind] }]);
       flash(ok ? (kind === "wav" ? t.wavSaved : t.mp3Saved) : "");
@@ -795,12 +874,12 @@ export default function App() {
     }
   };
   const doMidi = async () => {
-    if (!flatten(score).some((f) => f.ev.pitch)) {
-      flash(t.nothingToPlay);
+    if (!flattenPlay(score, playStaves).some((f) => f.ev.pitch)) {
+      flash(playStaves.length ? t.nothingToPlay : t.noStaffPlay);
       return;
     }
     try {
-      const r = await exportMidi(`${baseName()}.mid`, toMidiPayload(score));
+      const r = await exportMidi(`${baseName()}.mid`, toMidiPayload(score, playStaves));
       if (r === "ok") flash(t.midiSaved);
       if (r === "unavailable") flash(t.midiDesktopOnly, true);
     } catch (err) {
@@ -979,7 +1058,7 @@ export default function App() {
     const c = endCursor(score);
     for (const sys of layout.systems)
       for (const m of sys.measures)
-        if (m.index === c.m && m.slots[c.slot] !== undefined) return { x: m.slots[c.slot] - 6, y: sys.y };
+        if (m.staff === activeOf(score) && m.index === c.m && m.slots[c.slot] !== undefined) return { x: m.slots[c.slot] - 6, y: sys.y + m.dy };
     return null;
   })();
   const modeBits = [
@@ -1159,6 +1238,33 @@ export default function App() {
           })}
         </div>
 
+        <h4>{t.pExpr}</h4>
+        <div className="group dyns">
+          {DYNS.map((d) => (
+            <button key={d} className={"sm dyn" + (selEv?.dyn === d ? " on" : "")} onMouseDown={noMouseFocus} onClick={() => toggleDyn(d)} disabled={!selEv} title={`${t.dynTitle} ${d}`}>
+              {d}
+            </button>
+          ))}
+        </div>
+        <div className="group">
+          {([["cresc", t.hpCresc, "<"], ["dim", t.hpDim, ">"], ["stop", t.hpStop, "×"]] as const).map(([h, label, sym]) => (
+            <button key={h} className={"sm" + (selEv?.hp === h ? " on" : "")} onMouseDown={noMouseFocus} onClick={() => toggleHp(h)} disabled={!selEv} title={label}>
+              {sym}
+            </button>
+          ))}
+        </div>
+        <div className="group">
+          {([["stac", "articStaccatoAbove", t.artStac], ["acc", "articAccentAbove", t.artAcc], ["ten", "articTenutoAbove", t.artTen]] as const).map(([a, g, label]) => (
+            <button key={a} className={"icon" + (selEv?.art === a ? " on" : "")} onMouseDown={noMouseFocus} onClick={() => toggleArt(a)} disabled={!selEv?.pitch} title={label}>
+              <GlyphIcon g={g} h={26} box={2.6} />
+            </button>
+          ))}
+          <button className={"icon" + (selEv?.ferm ? " on" : "")} onMouseDown={noMouseFocus} onClick={() => setField({ ferm: selEv?.ferm ? undefined : true })} disabled={!selEv} title={t.artFerm}>
+            <GlyphIcon g="fermataAbove" h={26} box={2.6} />
+          </button>
+        </div>
+        <p className="muted small">{t.exprHint}</p>
+
         <button onMouseDown={noMouseFocus} onClick={() => deleteSel(false)} disabled={!selEv} title="Supr">
           {t.deleteNote}
         </button>
@@ -1237,6 +1343,7 @@ export default function App() {
             ghost={ghost}
             caret={caret}
             msel={msel}
+            staff={activeOf(score)}
             onClick={onScoreClick}
             onHover={setHover}
           />
@@ -1259,10 +1366,110 @@ export default function App() {
                 <dt>{t.pPos}</dt>
                 <dd>{selPos ? `${t.pBar} ${selPos.m + 1} · ${t.pBeat} ${fmtBeats(beatOfSel + 480)}` : ""}</dd>
                 {selEv.tie && (<><dt>{t.tie}</dt><dd>✓</dd></>)}
+                <dt>{t.pChord}</dt>
+                <dd>
+                  <input
+                    key={`c${selEv.id}`}
+                    className="txt"
+                    defaultValue={selEv.chord ?? ""}
+                    placeholder={t.chordPh}
+                    maxLength={24}
+                    onBlur={(e) => e.target.value.trim() !== (selEv.chord ?? "") && setField({ chord: e.target.value.trim() || undefined })}
+                    onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+                  />
+                </dd>
+                <dt>{t.pLyric}</dt>
+                <dd>
+                  <input
+                    id="lyric-in"
+                    key={`l${selEv.id}`}
+                    className="txt"
+                    defaultValue={selEv.lyric ?? ""}
+                    placeholder={t.lyricPh}
+                    maxLength={32}
+                    title={t.lyricHint}
+                    onBlur={(e) => e.target.value.trim() !== (selEv.lyric ?? "") && setField({ lyric: e.target.value.trim() || undefined })}
+                    onKeyDown={(e) => {
+                      if (e.key === "Tab" && !e.shiftKey) {
+                        const v = (e.target as HTMLInputElement).value.trim();
+                        const nid = nextNoteId(selEv.id);
+                        if (nid !== null) {
+                          e.preventDefault();
+                          // se guarda la silaba y se pasa a la nota siguiente sin perder el foco
+                          const r = updateEvent(score, selEv.id, (x) => ({ ...x, lyric: v || undefined }));
+                          if (r.ok) commit(r.score);
+                          lyricFocus.current = true;
+                          setSel(nid);
+                        }
+                      } else if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                    }}
+                  />
+                </dd>
               </dl>
             ) : (
               <p className="muted">{msel ? t.measuresSelected.replace("{n}", String(Math.abs(msel.b - msel.a) + 1)) : t.pNoSel}</p>
             )}
+            <h4>{t.pStaves}</h4>
+            <div className="staves">
+              {staffRows(score).map((_, k) => (
+                <div key={k} className={"staff-row" + (k === activeOf(score) ? " active" : "")}>
+                  <button className="staff-pick" onMouseDown={noMouseFocus} onClick={() => switchStaff(k)} title={t.staffEdit} aria-pressed={k === activeOf(score)}>
+                    {k + 1}
+                  </button>
+                  <input
+                    type="text"
+                    className="staff-name"
+                    placeholder={`${t.staffWord} ${k + 1}`}
+                    value={score.staffNames?.[k] ?? ""}
+                    maxLength={24}
+                    onFocus={() => switchStaff(k)}
+                    onChange={(e) => {
+                      const names = staffRows(score).map((_, i) => score.staffNames?.[i] ?? "");
+                      names[k] = e.target.value;
+                      commit({ ...score, staffNames: names.some((n) => n) ? names : undefined }, true);
+                    }}
+                  />
+                  <label className="staff-play" title={t.staffPlay}>
+                    <input type="checkbox" checked={!muted.includes(k)} onChange={(e) => { toggleStaffPlay(k); e.currentTarget.blur(); }} />
+                    <span aria-hidden>♪</span>
+                  </label>
+                  {nStaves > 1 && (
+                    <button className="sm" onMouseDown={noMouseFocus} onClick={() => soloStaff(k)} title={t.staffSolo}>S</button>
+                  )}
+                  {nStaves > 1 && (
+                    <button
+                      className="sm"
+                      onMouseDown={noMouseFocus}
+                      title={t.staffRemove}
+                      onClick={() => {
+                        setMuted([]);
+                        setMsel(null);
+                        setSel(null);
+                        commit(removeStaff(score, k));
+                        flash(t.staffRemoved);
+                      }}
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
+              ))}
+              {nStaves < MAX_STAVES && (
+                <button
+                  className="sm"
+                  onMouseDown={noMouseFocus}
+                  onClick={() => {
+                    setMuted([]);
+                    setMsel(null);
+                    setSel(null);
+                    commit(addStaff(score));
+                  }}
+                >
+                  {t.staffAdd}
+                </button>
+              )}
+              {nStaves > 1 && <p className="muted">{t.staffHint}</p>}
+            </div>
             <h4>{t.pScore}</h4>
             <div className="fields">
         <input
@@ -1308,6 +1515,41 @@ export default function App() {
             {Array.from({ length: Math.max(0, Math.ceil(((score.beats * 1920) / score.beatType - 1) / 240) - 1) }, (_, k) => (k + 1) * 240).map((v) => (
               <option key={v} value={v}>{`${fmtBeats(v)} ${v === 480 ? t.beatOne : t.beatsWord}`}</option>
             ))}
+          </select>
+        </label>
+        <label>
+          {t.clef}
+          <select value={clefOf(score)} onChange={(e) => commit({ ...score, clef: e.target.value === "g" ? undefined : (e.target.value as Clef) })}>
+            {CLEF_IDS.map((c) => (
+              <option key={c} value={c}>{t.clefNames[c]}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {t.transposing}
+          <select value={score.transpose ?? 0} onChange={(e) => commit({ ...score, transpose: Number(e.target.value) || undefined })}>
+            {TRANSPOSITIONS.map((n) => (
+              <option key={n} value={n}>{t.transNames[String(n)]}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {t.transposeNotes}
+          <select
+            value=""
+            onChange={(e) => {
+              const n = Number(e.target.value);
+              if (n) {
+                commit(transposeScore(score, n));
+                flash(t.transposed);
+              }
+            }}
+          >
+            <option value="">{t.transposeNone}</option>
+            {[1, 2, 3, 4, 5, 7, 12].flatMap((n) => [
+              <option key={n} value={n}>{`↑ ${t.transUp} ${t.intervalNames[String(n)]}`}</option>,
+              <option key={-n} value={-n}>{`↓ ${t.transDown} ${t.intervalNames[String(n)]}`}</option>,
+            ])}
           </select>
         </label>
         <label>

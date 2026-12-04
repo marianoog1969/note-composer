@@ -2,7 +2,7 @@
 
 import { PDFDocument, PDFFont, PDFPage, StandardFonts, rgb } from "pdf-lib";
 import { GLYPHS } from "./glyphs";
-import { HEADER_H, Layout, MARGIN, Prim, SP, SYS_H, layoutScore } from "./layout";
+import { HEADER_H, Layout, MARGIN, Prim, SP, layoutScore } from "./layout";
 import { NameStyle, Score } from "./model";
 
 const PAGE_W = 595.28;
@@ -78,8 +78,8 @@ export async function scoreToPdf(score: Score, opts: PdfOpts): Promise<Uint8Arra
   };
 
   const usable = (PAGE_H - 2 * OY) / K;
-  const firstCount = Math.max(1, Math.floor((usable - HEADER_H) / SYS_H));
-  const otherCount = Math.max(1, Math.floor(usable / SYS_H));
+  const firstCount = Math.max(1, Math.floor((usable - HEADER_H) / layout.sysH));
+  const otherCount = Math.max(1, Math.floor(usable / layout.sysH));
 
   const pages: number[][] = [];
   let i = 0;

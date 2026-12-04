@@ -27,8 +27,8 @@ td:first-child{white-space:nowrap;width:1%}
 @media(max-width:760px){.wrap{grid-template-columns:1fr}nav{position:static}main{padding:4px 16px 24px}}
 @media print{nav{display:none}.wrap{display:block;padding:0}main{border:0}}
 </style></head>
-<body><div class="wrap"><nav><b>Contents</b><a href="#start">Getting started</a><a href="#notes">Writing notes and rests</a><a href="#edit">Editing</a><a href="#beams">Beams, ties and triplets</a><a href="#bars">Bars, pickup and repeats</a><a href="#meter">Time, key and tempo</a><a href="#names">Note names</a><a href="#sound">Sound and instruments</a><a href="#save">Saving and opening</a><a href="#export">Export</a><a href="#keys">Keyboard shortcuts</a><a href="#limits">Limitations</a></nav>
-<main><h1>Note Composer · Help</h1><p class="lead">Single-voice score editor: write a melody, listen to it and export it to PDF, MIDI, MusicXML, audio or image.</p><h2 id="start">Getting started</h2>
+<body><div class="wrap"><nav><b>Contents</b><a href="#start">Getting started</a><a href="#notes">Writing notes and rests</a><a href="#edit">Editing</a><a href="#beams">Beams, ties and triplets</a><a href="#staves">Multiple staves</a><a href="#bars">Bars, pickup and repeats</a><a href="#expression">Expression, chords and lyrics</a><a href="#clefs">Clefs and transposition</a><a href="#meter">Time, key and tempo</a><a href="#names">Note names</a><a href="#sound">Sound and instruments</a><a href="#import">Importing MusicXML</a><a href="#save">Saving and opening</a><a href="#export">Export</a><a href="#keys">Keyboard shortcuts</a><a href="#limits">Limitations</a></nav>
+<main><h1>Note Composer · Help</h1><p class="lead">Score editor: write a melody, listen to it and export it to PDF, MIDI, MusicXML, audio or image.</p><h2 id="start">Getting started</h2>
 <p>The window has three areas: <b>tools</b> on the left, the <b>score</b> in the middle and <b>properties</b> on the right. The icons at the top handle files and export. Both side panels fold with the ‹ › arrows.</p>
 <img src="img/ui-en.png" alt="Note Composer main window">
 <ol><li>Pick a duration (for example <b>quarter</b>, key <kbd>3</kbd>).</li>
@@ -58,9 +58,32 @@ td:first-child{white-space:nowrap;width:1%}
 <p>Select a note and press <kbd>T</kbd> (or the tie button) to tie it to the next one. Only <b>two equal consecutive notes</b> can be tied; it also crosses the barline. In playback and MIDI they sound as one long note. Press <kbd>T</kbd> again to remove it; changing the pitch of either note removes it too.</p>
 <h3>Triplets</h3>
 <p>Press <kbd>P</kbd> (or the 3 button) and write a note: a triplet of <b>three slots</b> is created (the note and two rests). The selection moves to the next slot by itself; type a letter on each rest. If all three notes are beamed only the number 3 is shown; otherwise a bracket.</p>
-<ul><li>Changing the duration of one changes all three.</li><li>Press <kbd>P</kbd> with a triplet selected to undo it.</li><li>Dots are not allowed and nothing can be inserted in the middle.</li></ul><h2 id="own-sf">Own SoundFont and title</h2>
+<ul><li>Changing the duration of one changes all three.</li><li>Press <kbd>P</kbd> with a triplet selected to undo it.</li><li>Dots are not allowed and nothing can be inserted in the middle.</li></ul><h2 id="expression">Expression, chords and lyrics</h2>
+<p>Select a note (or a rest) and use the <b>Expression</b> section of the left panel:</p>
+<ul><li><b>Dynamics</b> <code>pp p mp mf f ff</code>: drawn below the staff and valid until the next one. Pressing the same dynamic again removes it. They change the volume of playback, exported audio and MIDI.</li>
+<li><b>Hairpins</b> <code>&lt;</code> (crescendo) and <code>&gt;</code> (diminuendo): they start at the selected note and end at the next dynamic, at an event marked with <code>×</code> (end of hairpin) or, if there is none, at the end of the piece. Playback gets gradually louder or softer.</li>
+<li><b>Articulations</b>: staccato (plays half the length), accent (louder), tenuto and fermata. A fermata can also go on rests; it is only drawn and does not lengthen playback.</li></ul>
+<p>In the right panel, under <b>Selection</b>, there are two fields:</p>
+<ul><li><b>Chord</b>: free text (Am7, C/G, Bb, F#m). It is drawn above the staff and exported as a chord symbol to MusicXML.</li>
+<li><b>Lyric</b>: one syllable per note. End it with <code>-</code> if the word continues (Ho-, la). <kbd>Tab</kbd> saves it and moves to the next note, so you can type the whole lyric in a row.</li></ul>
+<h2 id="clefs">Clefs and transposition</h2>
+<p>In the right panel, <b>Score</b>:</p>
+<ul><li><b>Clef</b>: treble, bass, alto (C3) or tenor (C4). It only changes how the notes are written; the notes stay the same. The range is C2–C7.</li>
+<li><b>Transposing instrument</b>: for clarinet, trumpet, saxophones, horn, guitar… write the notes as the player reads them and playback, MIDI and audio sound transposed. MusicXML is exported with its transposition tag.</li>
+<li><b>Transpose notes</b>: really changes the written notes and the key signature (for example, up a whole tone: C E G becomes D F# A, with two sharps).</li></ul>
+<h2 id="own-sf">Own SoundFont and title</h2>
 <p><b>Title:</b> click “+ Add title” on the score or double-click the header; it can also be edited in the right panel (Score). It appears centred at the top and is used as the file name when exporting.</p>
 <p><b>Own SoundFont:</b> in the right panel, Sound → “Load SoundFont (.sf2)…”. Pick the file, then the preset (instrument) you want. Notes A2–D#7 are used, looped if the sample has a loop. It is not remembered between sessions: load it again. Compressed .sf3 is not supported.</p>
+<h2 id="staves">Multiple staves</h2>
+<p>A score can have up to 6 staves (for example, two pipes). They share time signature, key, tempo, pickup and repeats, and notes that sound together are aligned.</p>
+<img src="img/staves.png" alt="Two staves">
+<ul><li>In the right panel, <b>Staves → + Add staff</b>. Click any staff (or its number) to write in it; the active one is shown in blue. You can name them.</li>
+<li><b>Choosing what plays:</b> the <b>♪</b> box on each staff says whether it sounds. With one ticked only that one plays; with several, all at once and in sync. The <b>S</b> button plays only that staff. It applies to <b>Play</b>, <b>WAV</b>, <b>MP3</b> and <b>MIDI</b>. If you untick them all, nothing plays.</li>
+<li>Inserting, deleting or changing bars affects every staff; copy, paste, clear and notes act on the active staff only.</li>
+<li>MIDI gets one track and channel per staff; MusicXML, one part per staff.</li>
+<li>The × deletes a staff (Ctrl+Z restores it).</li></ul>
+<h2 id="import">Importing MusicXML</h2>
+<p><b>Open</b> also accepts a <code>.musicxml</code> or <code>.xml</code> file (from Finale, MuseScore, Sibelius, Dorico...; compressed <code>.mxl</code> files must be exported uncompressed). Each part and each staff becomes a staff. Notes, triplets, ties, dynamics, articulations, chords, lyrics, pickup and repeats are kept. What Note Composer cannot represent is simplified and a notice is shown: several voices in one staff (the main one is kept), chords (the top note), grace notes and time-signature changes mid-piece. The file opens as a new score; save it as <code>.ncomp</code>.</p>
 <h2 id="bars">Bars, pickup and repeats</h2>
 <h3>Selecting, copying and pasting bars</h3>
 <ul><li><b>Shift + click</b> on a bar selects it; another Shift + click extends the selection to that bar. You can also use <kbd>Shift</kbd>+<kbd>←</kbd> <kbd>→</kbd> from a selected note.</li>
@@ -105,5 +128,5 @@ td:first-child{white-space:nowrap;width:1%}
 <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd></td><td>Undo / redo</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Shift</kbd>+<kbd>S</kbd> / <kbd>O</kbd></td><td>Save / save as / open</td></tr>
 <tr><td><kbd>?</kbd> · <kbd>F1</kbd></td><td>Shortcuts · this help</td></tr></table><h2 id="limits">Limitations</h2>
-<ul><li>Single voice and treble clef.</li><li>Triplets are 3:2 only and cannot be dotted.</li><li>Ties join equal consecutive notes only (no slurs).</li><li>No dynamics, accents or lyrics.</li></ul>
+<ul><li>One voice per staff (up to 6 staves); clef and transposition apply to the whole score.</li><li>No time-signature or key changes mid-piece, and no segno, coda or D.S.</li><li>Triplets are 3:2 only and cannot be dotted.</li><li>Ties join equal consecutive notes only (no slurs).</li><li>A fermata does not lengthen playback and hairpins cannot be dragged by hand.</li></ul>
 <p class="lead">Note Composer · Bravura font symbols (OFL) · FluidR3_GM instruments (CC BY 3.0) · MP3 via lamejs (LGPL).</p></main></div></body></html>

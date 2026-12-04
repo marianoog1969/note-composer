@@ -1,6 +1,6 @@
 # Note Composer
 
-Editor de partituras de **una voz** (Tauri 2 + Rust + React/TypeScript). Escribes una melodía
+Editor de partituras con **varios pentagramas** (Tauri 2 + Rust + React/TypeScript). Escribes una melodía
 sobre el pentagrama, la escuchas y la exportas a **MIDI** o a **PDF con el nombre de cada nota**
 (pareja de Note Labeler).
 
@@ -30,6 +30,10 @@ Para desarrollar: `npm run tauri dev`.
 - **Compases**: Mayús+clic (o Mayús+← →) selecciona compases; Ctrl+C / X / V / D copian, cortan, pegan (insertando) y duplican; con compases seleccionados, Supr los vacía y Retroceso los elimina.
 - **Anacrusa**: en Obra → Anacrusa se elige la duración del primer compás incompleto.
 - **Repeticiones**: botones `|:`, `:|` y casillas 1./2. sobre los compases seleccionados. Reproducción, MIDI, audio, PDF y MusicXML las respetan.
+- **Expresión** (0.4.0): matices pp–ff, reguladores, staccato/acento/tenuto/fermata, acordes y letra por sílabas (Tab pasa a la nota siguiente). Afectan a la reproducción, al audio y al MIDI.
+- **Claves y transposición** (0.4.0): Sol, Fa, Do 3.ª y Do 4.ª; instrumentos transpositores y «Transponer notas».
+- **Varios pentagramas** (0.5.0): hasta 6 por obra (panel derecho → Pentagramas). Cada uno tiene su casilla ♪ y botón S para elegir cuáles suenan al reproducir y al exportar WAV/MP3/MIDI (simultáneos y sincronizados). El MIDI lleva una pista por pentagrama y el MusicXML una parte.
+- **Importar MusicXML** (0.5.0): Abrir acepta `.musicxml`/`.xml` (`src/musicxmlimport.ts`); una voz por pentagrama, con avisos de lo que se simplifica.
 - **Título**: «+ Añadir título» o doble clic en la cabecera de la partitura.
 - **SoundFont propio**: Sonido → «Cargar SoundFont (.sf2)…» y elegir preset (`src/sf2.ts`).
 - **Ayuda** (icono ? o **F1**): manual completo en HTML, integrado en la app (`public/help/es.html` y `en.html`, con capturas en `public/help/img/`).
@@ -59,7 +63,7 @@ Para desarrollar: `npm run tauri dev`.
 
 ## Limitaciones actuales
 
-Una sola voz, clave de Sol. Tresillos solo de 3:2 (sin puntillo); las ligaduras unen notas iguales consecutivas.
+Una voz por pentagrama; sin cambios de compás a mitad de obra. Tresillos solo de 3:2 (sin puntillo); las ligaduras unen notas iguales consecutivas.
 
 ## Licencias
 

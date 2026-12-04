@@ -2,11 +2,12 @@
 // Uso:  npm run selftest -- <carpeta_salida>
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { layoutScore, locate } from "../src/layout";
+import { layoutScore, locate, posY } from "../src/layout";
 import { layoutToSvg, scoreToSvg } from "../src/svg";
 import { scoreToMusicXml } from "../src/musicxml";
 import { scoreToPdf } from "../src/pdf";
 import { parseSf2 } from "../src/sf2";
+import { importMusicXml } from "../src/musicxmlimport";
 import {
   Dur,
   Ev,
@@ -39,6 +40,16 @@ import {
   toMidiPayload,
   toggleTie,
   updateEvent,
+  DYN_LEVEL,
+  keySigPositions,
+  midiOf,
+  transposeScore,
+  addStaff,
+  removeStaff,
+  setActiveStaff,
+  staffCount,
+  staffRows,
+  allStaves,
 } from "../src/model";
 
 const out = process.argv[2] ?? "./selftest-out";
@@ -171,6 +182,37 @@ const repScore = (() => {
   return sc;
 })();
 
+// expresion: matices, reguladores, articulaciones, acordes y letra
+const exprScore = (() => {
+  const w = (e: Ev, x: Partial<Ev>): Ev => ({ ...e, ...x });
+  return build({ ...emptyScore(), title: "Expresión", fifths: 1 }, [
+    [w(N(4, 4, "q"), { dyn: "p", chord: "G", lyric: "Ho-", art: "stac" }), w(N(5, 4, "q"), { lyric: "la", art: "acc" }), w(N(6, 4, "q"), { chord: "Em7", art: "ten", hp: "cresc" }), w(N(0, 5, "q"), { lyric: "mun-" })],
+    [w(N(1, 5, "q"), { dyn: "f", chord: "D/F#", lyric: "do" }), w(N(0, 5, "q"), { hp: "dim", lyric: "feliz" }), w(N(6, 4, "q"), { ferm: true }), w(N(4, 4, "q"), { dyn: "pp", chord: "Bb" })],
+    [w(N(4, 4, "w"), { ferm: true, dyn: "mf", chord: "Am", lyric: "fin" })],
+  ]);
+})();
+const bassScore = build({ ...emptyScore(), title: "Clave de Fa", clef: "f", fifths: -2, transpose: -2 }, [
+  [N(0, 3, "q"), N(2, 3, "q"), N(4, 3, "q"), N(0, 2, "q")],
+  [N(3, 2, "h"), N(6, 2, "h")],
+  [N(0, 3, "w")],
+]);
+const altoScore = build({ ...emptyScore(), title: "Clave de Do", clef: "c3", fifths: 3 }, [[N(0, 4, "q"), N(2, 4, "q"), N(4, 3, "q"), N(6, 3, "q")], [N(0, 4, "w")]]);
+
+// dos pentagramas (dos gaitas): la 1.ª hace corcheas, la 2.ª negras y blancas
+const duoScore = (() => {
+  const a: Ev[][] = [
+    [N(4, 4, "e"), N(5, 4, "e"), N(6, 4, "e"), N(0, 5, "e"), N(0, 5, "q"), N(6, 4, "q")],
+    [N(5, 4, "h"), N(4, 4, "h")],
+    [N(4, 4, "w")],
+  ];
+  const b: Ev[][] = [
+    [N(2, 4, "q"), N(2, 4, "q"), N(3, 4, "h")],
+    [N(0, 4, "h", 0, 0), N(2, 4, "q", 1), N(2, 4, "q")],
+    [N(0, 4, "w")],
+  ];
+  return normalize({ ...emptyScore(), title: "Dos voces", measures: a, others: [b], staffNames: ["Gaita 1", "Gaita 2"] });
+})();
+
 async function main() {
   const set: Array<[string, Score, number]> = [
     ["ode", ode, 900],
@@ -182,6 +224,10 @@ async function main() {
     ["ties", tiesScore, 600],
     ["triplets", tripletsScore, 900],
     ["repeticiones", repScore, 900],
+    ["expresion", exprScore, 900],
+    ["clave-fa", bassScore, 700],
+    ["clave-do", altoScore, 700],
+    ["duo", duoScore, 900],
   ];
   for (const [name, sc, w] of set) {
     const l = layoutScore(sc, { width: w, showNames: true, nameStyle: "es" });
@@ -401,6 +447,143 @@ async function main() {
     assert(Math.max(...Array.from(n60!.slice(100000, 100500))) > 0.3, "sf2: el bucle mantiene el sonido");
     let thrown = false; try { parseSf2(new ArrayBuffer(40)); } catch { thrown = true; }
     assert(thrown, "sf2: rechaza archivos que no son sf2");
+  }
+
+  // ---- expresion, claves y transposicion
+  {
+    const fl = flatten(exprScore);
+    const velOf = (k: number) => fl[k].vel;
+    assert(Math.abs(velOf(0) - DYN_LEVEL.p) < 1e-9, "matiz p al empezar");
+    assert(velOf(3) > velOf(2) - 1e-9 && velOf(3) <= DYN_LEVEL.f + 1e-9, "crescendo sube hacia f");
+    assert(velOf(3) > velOf(2), "dentro del crescendo ya sube");
+    assert(Math.abs(velOf(4) - DYN_LEVEL.f) < 1e-9, "matiz f");
+    assert(velOf(5) >= velOf(7) && velOf(6) < velOf(4), "diminuendo baja");
+    assert(Math.abs(velOf(7) - DYN_LEVEL.pp) < 1e-9, "matiz pp");
+    assert(fl[0].gate === 0.5 && fl[1].gate === 1, "staccato acorta la nota");
+    assert(fl[1].vel > DYN_LEVEL.p, "el acento sube la fuerza");
+    const mp = toMidiPayload(bassScore);
+    assert(mp.events[0].midi === midiOf({ step: 0, octave: 3, alter: 0 }) - 2, "MIDI aplica la transposicion del instrumento");
+    assert(mp.events.every((e) => typeof e.vel === "number"), "MIDI lleva velocidad");
+    const rt = sanitize(JSON.parse(JSON.stringify(exprScore)));
+    const e0 = rt.measures[0][0];
+    assert(e0.dyn === "p" && e0.chord === "G" && e0.lyric === "Ho-" && e0.art === "stac", "guardar y cargar conserva expresion");
+    assert(rt.measures[1][2].ferm === true && rt.measures[0][2].hp === "cresc", "fermata y regulador se conservan");
+    const rb = sanitize(JSON.parse(JSON.stringify(bassScore)));
+    assert(rb.clef === "f" && rb.transpose === -2, "clave y transposicion se conservan");
+    assert(sanitize({ ...JSON.parse(JSON.stringify(bassScore)), clef: "zz", transpose: 99 }).clef === undefined, "clave invalida se ignora");
+    assert(keySigPositions(1, "f")[0] === 24 && keySigPositions(-1, "f")[0] === 20, "armadura en clave de Fa");
+    assert(keySigPositions(1, "g")[0] === 38, "armadura en clave de Sol");
+    const lf = layoutScore(bassScore, { width: 700, showNames: true, nameStyle: "es" });
+    assert(lf.base === 18, "clave de Fa: linea inferior = Sol2");
+    const loc = locate(lf, 120, lf.systems[0].y + posY(18, 18));
+    assert(!!loc && loc.pos === 18, "clic en la linea inferior devuelve Sol2 en clave de Fa");
+    const tr = transposeScore(build({ ...emptyScore(), fifths: 0 }, [[N(0, 4, "q"), N(2, 4, "q"), N(4, 4, "h")]]), 2);
+    assert(tr.fifths === 2 && tr.measures[0][0].pitch?.step === 1 && tr.measures[0][1].pitch?.step === 3 && tr.measures[0][1].pitch?.alter === 1, "transponer un tono: Do Mi Sol -> Re Fa# La, armadura de 2 sostenidos");
+    const trb = transposeScore(build({ ...emptyScore(), fifths: 0 }, [[N(0, 4, "q"), N(4, 4, "q")]]), -12);
+    assert(trb.measures[0][0].pitch?.octave === 3 && trb.fifths === 0, "transponer una octava abajo");
+    const tf = transposeScore(build({ ...emptyScore(), fifths: 0 }, [[N(0, 4, "q"), N(2, 4, "q")]]), 5);
+    assert(tf.fifths === -1 && tf.measures[0][0].pitch?.step === 3 && tf.measures[0][0].pitch?.alter === 0, "transponer una 4.ª: Do -> Fa, armadura de 1 bemol");
+    const xml = scoreToMusicXml(exprScore);
+    assert(/<harmony>/.test(xml) && /<dynamics><p\/>/.test(xml) && /<wedge type="crescendo"\/>/.test(xml) && /<wedge type="stop"\/>/.test(xml), "MusicXML: acordes, matices y reguladores");
+    assert(/<staccato\/>/.test(xml) && /<fermata\/>/.test(xml) && /<syllabic>begin<\/syllabic>/.test(xml) && /<syllabic>end<\/syllabic>/.test(xml), "MusicXML: articulaciones, fermata y letra");
+    const xb = scoreToMusicXml(bassScore);
+    assert(/<sign>F<\/sign><line>4<\/line>/.test(xb) && /<chromatic>-2<\/chromatic>/.test(xb), "MusicXML: clave de Fa y transposicion");
+    assert(/<root-step>D<\/root-step>/.test(xml) && /<bass-step>F<\/bass-step><bass-alter>1<\/bass-alter>/.test(xml), "MusicXML: acorde con bajo");
+  }
+
+  // ---- varios pentagramas
+  {
+    const two = duoScore;
+    assert(staffCount(two) === 2 && allStaves(two).join() === "0,1", "dos pentagramas");
+    const rowsLen = staffRows(two).map((r) => r.length);
+    assert(rowsLen[0] === rowsLen[1], "todos los pentagramas tienen los mismos compases");
+    const both = flattenPlay(two);
+    const only0 = flattenPlay(two, [0]);
+    const only1 = flattenPlay(two, [1]);
+    assert(both.length === only0.length + only1.length, "reproducir todos = suma de los pentagramas");
+    assert(only0.every((f) => f.staff === 0) && only1.every((f) => f.staff === 1), "cada evento sabe su pentagrama");
+    assert(both.every((f, i) => i === 0 || both[i - 1].start <= f.start), "los pentagramas se mezclan en orden de tiempo");
+    assert(both.filter((f) => f.start === 0).length === 2, "las dos voces empiezan a la vez");
+    const endOf = (fl: typeof both) => Math.max(...fl.map((f) => f.start + evTicks(f.ev)));
+    assert(endOf(both) === Math.max(endOf(only0), endOf(only1)) && endOf(both) < endOf(only0) + endOf(only1), "duran lo mismo que la mas larga, no la suma");
+    const midiAll = toMidiPayload(two);
+    assert(midiAll.events.length > 0 && midiAll.extra_tracks.length === 1, "MIDI: una pista por pentagrama");
+    const midi1 = toMidiPayload(two, [1]);
+    assert(midi1.extra_tracks.length === 0 && midi1.events.length === only1.filter((f) => !f.tiedFromPrev).length, "MIDI: solo el pentagrama elegido");
+    assert(toMidiPayload(two, []).events.length === 0, "MIDI: sin pentagramas no hay notas");
+    // rotacion del pentagrama activo
+    const sw = setActiveStaff(two, 1);
+    assert(sw.measures === staffRows(two)[1] && staffRows(sw)[0] === staffRows(two)[0], "cambiar de pentagrama conserva el orden real");
+    assert(flatten(sw).length === only1.length && flatten(two).length === only0.length, "flatten sin lista = pentagrama activo");
+    assert(JSON.stringify(setActiveStaff(sw, 0)) === JSON.stringify(two), "volver al primero deja la partitura igual");
+    // estructura comun
+    const ins = insertEmptyMeasures(two, 1, 1);
+    assert(ins.ok && staffRows(ins.score).every((r) => r.length === staffRows(ins.score)[0].length) && staffRows(ins.score)[1][1].length === 0, "insertar compas lo hace en todos los pentagramas");
+    const del = deleteMeasures(two, 0, 0);
+    assert(staffRows(del).every((r) => r.length === staffRows(del)[0].length) && staffRows(del)[1][0].length === 3, "borrar compas lo hace en todos");
+    const rf = reflow(two, 3, 4);
+    assert(staffRows(rf).every((r) => r.length === staffRows(rf)[0].length) && staffRows(rf).every((r) => r.every((m, i) => measureTicks(m) <= capOf(rf, i))), "cambio de compas reorganiza todos los pentagramas");
+    const tr2 = transposeScore(two, 2);
+    assert(staffRows(tr2)[1][0][0].pitch?.step === 3, "transponer afecta a todos los pentagramas");
+    // anadir y quitar
+    const add = addStaff(two);
+    assert(staffCount(add) === 3 && add.active === 2 && staffRows(add)[2].every((m) => m.length === 0), "anadir pentagrama vacio y activarlo");
+    const rem = removeStaff(add, 2);
+    assert(staffCount(rem) === 2 && JSON.stringify(setActiveStaff(rem, 0).measures) === JSON.stringify(two.measures), "quitar el pentagrama anadido");
+    assert(staffCount(removeStaff(removeStaff(two, 0), 0)) === 1, "siempre queda un pentagrama");
+    // guardar y cargar
+    const rt = sanitize(JSON.parse(JSON.stringify(sw)));
+    assert(staffCount(rt) === 2 && rt.active === 1 && rt.staffNames?.[1] === "Gaita 2" && staffRows(rt)[0][0].length === 6, "guardar y cargar conserva los pentagramas");
+    // dibujo y ratón
+    const ld = layoutScore(two, { width: 900, showNames: false, nameStyle: "es" });
+    assert(ld.staves === 2 && ld.sysH > 190, "el sistema crece con los pentagramas");
+    const m0 = ld.systems[0].measures.filter((m) => m.index === 0);
+    assert(m0.length === 2 && m0[0].staff === 0 && m0[1].staff === 1 && m0[1].dy === 150, "compas 1 en cada pentagrama");
+    assert(m0[0].x0 === m0[1].x0 && m0[0].x1 === m0[1].x1, "las barras de compas coinciden");
+    const xs0 = m0[0].events.map((e) => e.x);
+    const xs1 = m0[1].events.map((e) => e.x);
+    assert(Math.abs(xs0[0] - xs1[0]) < 0.01 && Math.abs(xs0[4] - xs1[2]) < 0.01, "las notas simultaneas quedan alineadas");
+    const loc2 = locate(ld, m0[1].events[0].x, ld.systems[0].y + 150 + posY(30, ld.base) + 20);
+    assert(!!loc2 && loc2.staff === 1 && loc2.measure === 0, "clic sobre el segundo pentagrama");
+    const loc1 = locate(ld, m0[0].events[0].x, ld.systems[0].y + posY(30, ld.base));
+    assert(!!loc1 && loc1.staff === 0, "clic sobre el primero");
+    const xml = scoreToMusicXml(two);
+    assert((xml.match(/<part id="P\d"/g) ?? []).length === 2 && /<part-name>Gaita 2<\/part-name>/.test(xml), "MusicXML: una parte por pentagrama");
+  }
+
+  // ---- importar MusicXML
+  {
+    const back = importMusicXml(scoreToMusicXml(duoScore));
+    assert(staffCount(back.score) === 2 && back.warnings.length === 0, "importar lo exportado: dos pentagramas sin avisos");
+    const sig = (sc: Score) => staffRows(sc).map((r) => r.map((m) => m.map((e) => `${e.pitch ? e.pitch.step + ":" + e.pitch.octave + ":" + e.pitch.alter : "r"}${e.dur}${e.dots}`).join(",")).join("|"));
+    assert(JSON.stringify(sig(back.score)) === JSON.stringify(sig(duoScore)), "ida y vuelta: mismas notas y duraciones");
+    assert(back.score.staffNames?.[0] === "Gaita 1", "ida y vuelta: nombres de pentagrama");
+    const ex = importMusicXml(scoreToMusicXml(exprScore)).score;
+    const flatE = (sc: Score) => sc.measures.flat();
+    const a = flatE(exprScore);
+    const b = flatE(ex);
+    assert(a.length === b.length && a.every((e, i) => e.dyn === b[i].dyn && e.art === b[i].art && !!e.ferm === !!b[i].ferm && e.chord === b[i].chord && e.lyric === b[i].lyric && e.hp === b[i].hp), "ida y vuelta: matices, articulaciones, acordes y letra");
+    const rp = importMusicXml(scoreToMusicXml(repScore)).score;
+    assert(rp.pickup === repScore.pickup && JSON.stringify(rp.marks) === JSON.stringify(repScore.marks), "ida y vuelta: anacrusa y repeticiones");
+    const tp = importMusicXml(scoreToMusicXml(tripletsScore)).score;
+    const first5 = (sc: Score) => sc.measures.slice(0, 5).flat();
+    assert(first5(tp).filter((e) => e.tup).length === first5(tripletsScore).filter((e) => e.tup).length && first5(tp).length === first5(tripletsScore).length && first5(tp).filter((e) => e.tup).length >= 15, "ida y vuelta: tresillos");
+    const tt = importMusicXml(scoreToMusicXml(tiesScore)).score;
+    assert(flatE(tt).filter((e) => e.tie).length === flatE(tiesScore).filter((e) => e.tie).length, "ida y vuelta: ligaduras");
+    // dos voces en un pentagrama + acorde + 32avos
+    const note = (st: string, oct: number, dur: number, type: string, voice: number, extra = "") =>
+      `<note>${extra}<pitch><step>${st}</step><octave>${oct}</octave></pitch><duration>${dur}</duration><voice>${voice}</voice><type>${type}</type></note>`;
+    const xml = `<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>Gaita</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>2</divisions><key><fifths>0</fifths></key><time><beats>2</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>` +
+      note("E", 4, 1, "eighth", 1) + note("G", 4, 1, "eighth", 1, "<chord/>") + note("F", 4, 1, "eighth", 1) + note("G", 4, 2, "quarter", 1) +
+      `<backup><duration>4</duration></backup>` + note("C", 4, 4, "half", 2) + `</measure></part></score-partwise>`;
+    const iv = importMusicXml(xml);
+    const m = iv.score.measures[0];
+    assert(staffCount(iv.score) === 1 && m.length === 3 && m[0].pitch?.step === 4 && m[0].dur === "e" && m[2].dur === "q", "voz principal con acorde: se queda la nota mas aguda");
+    assert(iv.score.beats === 2 && iv.warnings.some((w) => /varias voces/.test(w)) && iv.warnings.some((w) => /acordes/.test(w)), "avisos de voces y acordes");
+    assert(m.reduce((t, e) => t + evTicks(e), 0) === 960, "el compas queda completo");
+    let bad = false;
+    try { importMusicXml("<foo/>"); } catch { bad = true; }
+    assert(bad, "rechaza archivos que no son MusicXML");
   }
   void ({} as Clip);
 }

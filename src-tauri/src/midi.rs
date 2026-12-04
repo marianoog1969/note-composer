@@ -1,4 +1,5 @@
-//! Exportador MIDI (formato 0, una pista, 480 ticks por negra).
+//! Exportador MIDI (480 ticks por negra). Formato 0 con una pista; con varios pentagramas,
+//! formato 1 con una pista y un canal por pentagrama.
 
 use midly::num::{u15, u24, u28, u4, u7};
 use midly::{Format, Header, MetaMessage, MidiMessage, Smf, Timing, TrackEvent, TrackEventKind};
@@ -12,6 +13,9 @@ pub struct MidiEvent {
     pub midi: Option<u8>,
     /// Duracion en ticks (480 = negra).
     pub ticks: u32,
+    /// Velocidad MIDI (1..127); si falta se usa 90.
+    #[serde(default)]
+    pub vel: Option<u8>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -21,6 +25,9 @@ pub struct MidiScore {
     pub beats: u8,
     pub beat_type: u8,
     pub events: Vec<MidiEvent>,
+    /// Pistas adicionales (otros pentagramas), cada una con su propio canal.
+    #[serde(default)]
+    pub extra_tracks: Vec<Vec<MidiEvent>>,
 }
 
 pub fn build_midi(score: &MidiScore) -> Result<Vec<u8>, String> {
@@ -35,63 +42,72 @@ pub fn build_midi(score: &MidiScore) -> Result<Vec<u8>, String> {
         other => return Err(format!("denominador de compas no valido: {other}")),
     };
 
-    let channel = u4::new(0);
-    let mut track: Vec<TrackEvent> = Vec::new();
-
-    if !score.title.trim().is_empty() {
+    let mut tracks: Vec<Vec<TrackEvent>> = Vec::new();
+    let all: Vec<&Vec<MidiEvent>> = std::iter::once(&score.events).chain(score.extra_tracks.iter()).collect();
+    for (i, events) in all.iter().enumerate() {
+        // canal 0..8 y 10..15 (el 9 es la percusion)
+        let ch = if i < 9 { i } else { i + 1 }.min(15) as u8;
+        let channel = u4::new(ch);
+        let mut track: Vec<TrackEvent> = Vec::new();
+        if i == 0 {
+            if !score.title.trim().is_empty() {
+                track.push(TrackEvent {
+                    delta: u28::new(0),
+                    kind: TrackEventKind::Meta(MetaMessage::TrackName(score.title.as_bytes())),
+                });
+            }
+            track.push(TrackEvent {
+                delta: u28::new(0),
+                kind: TrackEventKind::Meta(MetaMessage::Tempo(u24::new(usec_per_quarter))),
+            });
+            track.push(TrackEvent {
+                delta: u28::new(0),
+                kind: TrackEventKind::Meta(MetaMessage::TimeSignature(score.beats.max(1), den_pow, 24, 8)),
+            });
+        }
         track.push(TrackEvent {
             delta: u28::new(0),
-            kind: TrackEventKind::Meta(MetaMessage::TrackName(score.title.as_bytes())),
+            kind: TrackEventKind::Midi {
+                channel,
+                message: MidiMessage::ProgramChange { program: u7::new(0) },
+            },
         });
-    }
-    track.push(TrackEvent {
-        delta: u28::new(0),
-        kind: TrackEventKind::Meta(MetaMessage::Tempo(u24::new(usec_per_quarter))),
-    });
-    track.push(TrackEvent {
-        delta: u28::new(0),
-        kind: TrackEventKind::Meta(MetaMessage::TimeSignature(score.beats.max(1), den_pow, 24, 8)),
-    });
-    track.push(TrackEvent {
-        delta: u28::new(0),
-        kind: TrackEventKind::Midi {
-            channel,
-            message: MidiMessage::ProgramChange { program: u7::new(0) },
-        },
-    });
 
-    // Los silencios se acumulan como retraso del siguiente evento.
-    let mut pending: u32 = 0;
-    for ev in &score.events {
-        match ev.midi {
-            None => pending += ev.ticks,
-            Some(n) => {
-                let key = u7::new(n.min(127));
-                track.push(TrackEvent {
-                    delta: u28::new(pending),
-                    kind: TrackEventKind::Midi {
-                        channel,
-                        message: MidiMessage::NoteOn { key, vel: u7::new(90) },
-                    },
-                });
-                track.push(TrackEvent {
-                    delta: u28::new(ev.ticks),
-                    kind: TrackEventKind::Midi {
-                        channel,
-                        message: MidiMessage::NoteOff { key, vel: u7::new(0) },
-                    },
-                });
-                pending = 0;
+        // Los silencios se acumulan como retraso del siguiente evento.
+        let mut pending: u32 = 0;
+        for ev in events.iter() {
+            match ev.midi {
+                None => pending += ev.ticks,
+                Some(n) => {
+                    let key = u7::new(n.min(127));
+                    track.push(TrackEvent {
+                        delta: u28::new(pending),
+                        kind: TrackEventKind::Midi {
+                            channel,
+                            message: MidiMessage::NoteOn { key, vel: u7::new(ev.vel.unwrap_or(90).clamp(1, 127)) },
+                        },
+                    });
+                    track.push(TrackEvent {
+                        delta: u28::new(ev.ticks),
+                        kind: TrackEventKind::Midi {
+                            channel,
+                            message: MidiMessage::NoteOff { key, vel: u7::new(0) },
+                        },
+                    });
+                    pending = 0;
+                }
             }
         }
+        track.push(TrackEvent {
+            delta: u28::new(pending),
+            kind: TrackEventKind::Meta(MetaMessage::EndOfTrack),
+        });
+        tracks.push(track);
     }
-    track.push(TrackEvent {
-        delta: u28::new(pending),
-        kind: TrackEventKind::Meta(MetaMessage::EndOfTrack),
-    });
 
-    let mut smf = Smf::new(Header::new(Format::SingleTrack, Timing::Metrical(u15::new(PPQ))));
-    smf.tracks.push(track);
+    let format = if tracks.len() > 1 { Format::Parallel } else { Format::SingleTrack };
+    let mut smf = Smf::new(Header::new(format, Timing::Metrical(u15::new(PPQ))));
+    smf.tracks = tracks;
     let mut out = Vec::new();
     smf.write_std(&mut out).map_err(|e| e.to_string())?;
     Ok(out)
@@ -107,7 +123,8 @@ mod tests {
             tempo: 120,
             beats: 3,
             beat_type: 4,
-            events: events.into_iter().map(|(midi, ticks)| MidiEvent { midi, ticks }).collect(),
+            events: events.into_iter().map(|(midi, ticks)| MidiEvent { midi, ticks, vel: None }).collect(),
+            extra_tracks: vec![],
         }
     }
 
@@ -163,6 +180,29 @@ mod tests {
         assert!(build_midi(&s).is_ok());
         s.beat_type = 3;
         assert!(build_midi(&s).is_err());
+    }
+
+    #[test]
+    fn dos_pentagramas_son_dos_pistas_y_canales() {
+        let mut s = score(vec![(Some(60), 480), (Some(62), 480)]);
+        s.extra_tracks = vec![vec![(Some(48), 960)].into_iter().map(|(midi, ticks)| MidiEvent { midi, ticks, vel: None }).collect()];
+        let bytes = build_midi(&s).unwrap();
+        let smf = Smf::parse(&bytes).unwrap();
+        assert_eq!(smf.header.format, Format::Parallel);
+        assert_eq!(smf.tracks.len(), 2);
+        let chans: Vec<u8> = smf
+            .tracks
+            .iter()
+            .map(|t| {
+                t.iter()
+                    .find_map(|e| match e.kind {
+                        TrackEventKind::Midi { channel, message: MidiMessage::NoteOn { .. } } => Some(channel.as_int()),
+                        _ => None,
+                    })
+                    .unwrap()
+            })
+            .collect();
+        assert_eq!(chans, vec![0, 1]);
     }
 
     #[test]

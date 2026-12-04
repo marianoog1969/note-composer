@@ -2,8 +2,18 @@ import { GLYPHS } from "./glyphs";
 import { Dur } from "./model";
 
 /** Icono a partir de un glifo musical. */
-export function GlyphIcon({ g, h = 22 }: { g: string; h?: number }) {
+export function GlyphIcon({ g, h = 22, box }: { g: string; h?: number; box?: number }) {
   const bb = GLYPHS[g].bb;
+  if (box) {
+    // cuadro fijo (en espacios de pauta) centrado en el glifo: conserva el tamano relativo entre signos
+    const cx = (bb[0] + bb[2]) / 2;
+    const cy = (bb[1] + bb[3]) / 2;
+    return (
+      <svg viewBox={`${cx - box / 2} ${cy - box / 2} ${box} ${box}`} height={h} width={h} fill="currentColor" aria-hidden="true">
+        <path d={GLYPHS[g].d} />
+      </svg>
+    );
+  }
   const pad = 0.15;
   const w = bb[2] - bb[0] + 2 * pad;
   const hh = bb[3] - bb[1] + 2 * pad;

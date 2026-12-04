@@ -4,17 +4,20 @@
 
 import { GLYPHS } from "./glyphs";
 import {
+  CLEFS,
   Dur,
   Ev,
   NameStyle,
   POS_MAX,
   POS_MIN,
   Score,
+  clefOf,
   evTicks,
   keyAlters,
   keySigPositions,
   noteName,
   posOf,
+  staffRows,
 } from "./model";
 
 export const SP = 10;
@@ -22,6 +25,7 @@ export const STAFF_TOP = 60; // y local de la linea superior del pentagrama
 export const SYS_H = 190; // alto de cada sistema
 export const MARGIN = 24;
 export const HEADER_H = 78;
+export const STAFF_STEP = 150; // distancia entre pentagramas de un mismo sistema
 
 const PAD_L = 12;
 const PAD_R = 12;
@@ -32,6 +36,7 @@ const CLEF_W = 34;
 const STEM_LEN = 35;
 const BEAM_T = 5; // grosor de una barra
 const BEAM_GAP = 7.5; // distancia entre barras
+const DYN_GLYPH = { pp: "dynPP", p: "dynP", mp: "dynMP", mf: "dynMF", f: "dynF", ff: "dynFF" } as const;
 const BASE_W: Record<Dur, number> = { s: 32, e: 36, q: 44, h: 62, w: 86 };
 
 export type Prim =
@@ -47,7 +52,7 @@ export type Prim =
       size: number;
       anchor: "start" | "middle" | "end";
       bold?: boolean;
-      role: "title" | "tempo" | "name" | "bar";
+      role: "title" | "tempo" | "name" | "bar" | "chord" | "lyric";
       ev?: number;
     };
 
@@ -60,6 +65,9 @@ export interface EventInfo {
   rest: boolean;
 }
 export interface MeasureInfo {
+  /** Pentagrama (orden real) y desplazamiento vertical de ese pentagrama dentro del sistema. */
+  staff: number;
+  dy: number;
   index: number;
   x0: number;
   x1: number;
@@ -72,10 +80,15 @@ export interface SystemLayout {
   measures: MeasureInfo[];
 }
 export interface Layout {
+  /** Posicion diatonica de la linea inferior del pentagrama (depende de la clave). */
+  base: number;
   width: number;
   height: number;
   header: Prim[];
   systems: SystemLayout[];
+  /** Alto de cada sistema (crece con el numero de pentagramas) y numero de pentagramas. */
+  sysH: number;
+  staves: number;
 }
 export interface LayoutOpts {
   width: number;
@@ -83,7 +96,7 @@ export interface LayoutOpts {
   nameStyle: NameStyle;
 }
 
-export const posY = (pos: number) => STAFF_TOP + 40 - (pos - 30) * 5;
+export const posY = (pos: number, base = 30) => STAFF_TOP + 40 - (pos - base) * 5;
 const gw = (g: string) => (GLYPHS[g].bb[2] - GLYPHS[g].bb[0]) * SP;
 const n2 = (v: number) => v.toFixed(2);
 
@@ -258,15 +271,139 @@ interface HeadInfo {
 
 // ------------------------------------------------------------------ layout
 
+/** Columna de un instante: desplazamiento y ancho dentro del compas (compartidos por todos los pentagramas). */
+interface Col {
+  off: number;
+  w: number;
+  accW: number;
+}
+interface Shared {
+  flex: number[];
+  cols: Col[][]; // por compas, una columna por evento de este pentagrama
+  primary: boolean; // solo el primer pentagrama lleva numeros de compas y casillas
+}
+
+/** Reparte el ancho de cada compas entre columnas comunes a todos los pentagramas. */
+function buildGrid(rows: Ev[][][], fifths: number): { flex: number[]; cols: Col[][][] } {
+  const nm = Math.max(...rows.map((r) => r.length));
+  const flex: number[] = [];
+  const cols: Col[][][] = rows.map(() => []);
+  for (let mi = 0; mi < nm; mi++) {
+    const cells = rows.map((r) => makeCells(r[mi] ?? [], fifths));
+    const spans = cells.map((cs) => {
+      let t = 0;
+      return cs.map((c) => {
+        const a = t;
+        t += evTicks(c.ev);
+        return { c, a, b: t };
+      });
+    });
+    const onsets = [...new Set(spans.flat().map((x) => x.a))].sort((x, y) => x - y);
+    const colW = onsets.map(() => 0);
+    const colAcc = onsets.map(() => 0);
+    const own = (c: Cell) => (c.acc !== null ? ACC_W : 0);
+    spans.flat().forEach((x) => {
+      const o = onsets.indexOf(x.a);
+      colAcc[o] = Math.max(colAcc[o], own(x.c));
+    });
+    const info = spans.flat().map((x) => {
+      const o = onsets.indexOf(x.a);
+      let e = o;
+      while (e + 1 < onsets.length && onsets[e + 1] < x.b) e++;
+      return { x, o, e };
+    });
+    // 1) eventos de una sola columna
+    info.filter((i) => i.e === i.o).forEach((i) => (colW[i.o] = Math.max(colW[i.o], colAcc[i.o] + i.x.c.w - own(i.x.c))));
+    // 2) eventos que abarcan varias columnas: si no caben, se reparte lo que falta
+    info
+      .filter((i) => i.e > i.o)
+      .sort((p, q) => p.e - p.o - (q.e - q.o))
+      .forEach((i) => {
+        let sum = 0;
+        for (let k = i.o; k <= i.e; k++) sum += colW[k];
+        const need = i.x.c.w + (colAcc[i.o] - own(i.x.c));
+        if (sum < need) for (let k = i.o; k <= i.e; k++) colW[k] += (need - sum) / (i.e - i.o + 1);
+      });
+    const off: number[] = [];
+    let acc = 0;
+    colW.forEach((w, k) => {
+      off[k] = acc;
+      acc += w;
+    });
+    flex.push(Math.max(acc, EMPTY_W));
+    spans.forEach((sp, k) =>
+      cols[k].push(
+        sp.map((x) => {
+          const o = onsets.indexOf(x.a);
+          return { off: off[o], w: colW[o], accW: colAcc[o] };
+        }),
+      ),
+    );
+  }
+  return { flex, cols };
+}
+
+function shiftPrim(p: Prim, dy: number): Prim {
+  switch (p.t) {
+    case "line":
+      return { ...p, y1: p.y1 + dy, y2: p.y2 + dy };
+    case "glyph":
+      return { ...p, y: p.y + dy };
+    case "circle":
+      return { ...p, cy: p.cy + dy };
+    case "text":
+      return { ...p, y: p.y + dy };
+    case "path": {
+      // el trazado usa solo coordenadas absolutas: las impares son y
+      let k = 0;
+      return { ...p, d: p.d.replace(/-?\d+(\.\d+)?/g, (m) => (k++ % 2 === 1 ? n2(parseFloat(m) + dy) : m)) };
+    }
+  }
+}
+
 export function layoutScore(score: Score, opt: LayoutOpts): Layout {
+  const rows = staffRows(score);
+  const grid = buildGrid(rows, score.fifths);
+  const lays = rows.map((r, k) =>
+    layoutStaff({ ...score, measures: r, others: undefined, active: undefined }, opt, { flex: grid.flex, cols: grid.cols[k], primary: k === 0 }),
+  );
+  const n = rows.length;
+  const out = lays[0];
+  const sysH = SYS_H + (n - 1) * STAFF_STEP;
+  out.systems.forEach((sys, si) => {
+    sys.y = HEADER_H + si * sysH;
+    sys.measures.forEach((m) => {
+      m.staff = 0;
+      m.dy = 0;
+    });
+    for (let k = 1; k < n; k++) {
+      const dy = k * STAFF_STEP;
+      const o = lays[k].systems[si];
+      sys.prims.push(...o.prims.map((p) => shiftPrim(p, dy)));
+      sys.measures.push(
+        ...o.measures.map((m) => ({ ...m, staff: k, dy, events: m.events.map((e) => ({ ...e, y: e.y + dy })) })),
+      );
+    }
+    if (n > 1) {
+      const x0 = MARGIN;
+      sys.prims.push({ t: "line", x1: x0, y1: STAFF_TOP, x2: x0, y2: STAFF_TOP + 40 + (n - 1) * STAFF_STEP, w: 1.6 });
+    }
+  });
+  out.sysH = sysH;
+  out.staves = n;
+  out.height = HEADER_H + out.systems.length * sysH + 10;
+  return out;
+}
+
+function layoutStaff(score: Score, opt: LayoutOpts, sh: Shared): Layout {
   const width = Math.max(520, opt.width);
+  const clef = clefOf(score);
+  const base = CLEFS[clef].base;
+  const py = (pos: number) => posY(pos, base);
   const avail = width - 2 * MARGIN;
   const cells = score.measures.map((m) => makeCells(m, score.fifths));
-  const nat = cells.map((cs, mi) => ({
-    flex: Math.max(
-      cs.reduce((a, c) => a + c.w, 0),
-      EMPTY_W,
-    ),
+  const nat = cells.map((_cs, mi) => ({
+    flex: sh.flex[mi],
     fixed: PAD_L + PAD_R + (score.marks?.[mi]?.repStart ? REP_PAD : 0) + (score.marks?.[mi]?.repEnd ? REP_PAD : 0),
   }));
 
@@ -297,6 +434,8 @@ export function layoutScore(score: Score, opt: LayoutOpts): Layout {
   const heads = new Map<number, HeadInfo>();
   const sysStart: number[] = [];
   const sysEnd: number[] = [];
+  const sysDynY: number[] = [];
+  const evPos = new Map<number, { si: number; hx: number; dynW: number }>();
 
   lines.forEach((idxs, si) => {
     const first = si === 0;
@@ -325,11 +464,11 @@ export function layoutScore(score: Score, opt: LayoutOpts): Layout {
     prims.push({ t: "line", x1: x0, y1: STAFF_TOP, x2: x0, y2: bottom, w: 1.6 });
 
     // clave, armadura y compas
-    prims.push({ t: "glyph", g: "gClef", x: x0 + 6, y: posY(32) });
+    prims.push({ t: "glyph", g: CLEFS[clef].glyph, x: x0 + 6, y: py(CLEFS[clef].anchor) });
     let px = x0 + 6 + CLEF_W;
     const accName = score.fifths > 0 ? "accidentalSharp" : "accidentalFlat";
-    keySigPositions(score.fifths).forEach((pos, i) => {
-      prims.push({ t: "glyph", g: accName, x: px + i * 11, y: posY(pos) });
+    keySigPositions(score.fifths, clef).forEach((pos, i) => {
+      prims.push({ t: "glyph", g: accName, x: px + i * 11, y: py(pos) });
     });
     px += keyW;
     if (first) {
@@ -342,10 +481,16 @@ export function layoutScore(score: Score, opt: LayoutOpts): Layout {
     let lowY = bottom;
     for (const i of idxs) {
       for (const c of cells[i]) {
-        if (c.ev.pitch) lowY = Math.max(lowY, posY(posOf(c.ev.pitch)) + 5);
+        if (c.ev.pitch) lowY = Math.max(lowY, py(posOf(c.ev.pitch)) + 5);
       }
     }
-    const nameY = Math.max(bottom + 48, lowY + 18);
+    const evs = idxs.flatMap((i) => cells[i].map((c) => c.ev));
+    const hasDyn = evs.some((e) => e.dyn || e.hp);
+    const dynY = Math.max(bottom + 30, lowY + 26);
+    const nameY = Math.max(bottom + 48, lowY + 18, hasDyn ? dynY + 24 : 0);
+    const lyricY = opt.showNames ? nameY + 18 : Math.max(bottom + 36, lowY + 22, hasDyn ? dynY + 22 : 0);
+    sysDynY[si] = dynY;
+    const sysPlaced: Placed[] = [];
 
     const mInfos: MeasureInfo[] = [];
     let mx0 = x0 + pre;
@@ -353,7 +498,7 @@ export function layoutScore(score: Score, opt: LayoutOpts): Layout {
       const cs = cells[mi];
       const flexAlloc = nat[mi].flex * scale;
       // numero de compas al inicio de cada sistema (salvo el primero), como en la edicion normal
-      if (mi === idxs[0] && mi > 0) {
+      if (sh.primary && mi === idxs[0] && mi > 0) {
         prims.push({ t: "text", x: mx0 + 2, y: STAFF_TOP - 8, s: String(score.pickup ? mi : mi + 1), size: 10, anchor: "start", role: "bar" });
       }
       const events: EventInfo[] = [];
@@ -362,15 +507,18 @@ export function layoutScore(score: Score, opt: LayoutOpts): Layout {
       // ---- 1) posiciones de cada evento
       const placed: Placed[] = [];
       const mk = score.marks?.[mi] ?? {};
-      let x = mx0 + PAD_L + (mk.repStart ? REP_PAD : 0);
+      const xs = mx0 + PAD_L + (mk.repStart ? REP_PAD : 0);
+      let x = xs;
       // en la anacrusa los tiempos se cuentan desde el final del compas, como si faltara el principio
       let tick = mi === 0 && score.pickup ? (score.beats * 1920) / score.beatType - score.pickup : 0;
-      for (const c of cs) {
-        const cw = c.w * scale;
-        const cx0 = x;
-        const cx1 = x + cw;
+      for (let ci = 0; ci < cs.length; ci++) {
+        const c = cs[ci];
+        const col = sh.cols[mi][ci];
+        const cw = col.w * scale;
+        const cx0 = xs + col.off * scale;
+        const cx1 = cx0 + cw;
         x = cx1;
-        const accW = c.acc !== null ? ACC_W : 0;
+        const accW = col.accW;
         const hx = cx0 + accW + (cw - accW) / 2;
         const p: Placed = {
           c, cx0, cx1, hx, start: tick,
@@ -380,11 +528,11 @@ export function layoutScore(score: Score, opt: LayoutOpts): Layout {
         tick += evTicks(c.ev);
         if (c.ev.pitch) {
           p.pos = posOf(c.ev.pitch);
-          p.gy = posY(p.pos);
+          p.gy = py(p.pos);
           p.headName = c.ev.dur === "w" ? "noteheadWhole" : c.ev.dur === "h" ? "noteheadHalf" : "noteheadBlack";
           p.headW = gw(p.headName);
           p.hl = hx - p.headW / 2;
-          p.up = p.pos < 34;
+          p.up = p.pos < base + 4;
         }
         placed.push(p);
       }
@@ -399,8 +547,9 @@ export function layoutScore(score: Score, opt: LayoutOpts): Layout {
       for (const idx of beamGroups(placed, unit)) {
         const ps = idx.map((i) => placed[i]);
         // norma: manda la nota mas alejada de la linea central (Si4); si empatan, plicas abajo
-        const far = ps.reduce((a, p) => (Math.abs(p.pos - 34) > Math.abs(a - 34) ? p.pos : a), ps[0].pos);
-        const up = far < 34;
+        const mid = base + 4;
+        const far = ps.reduce((a, p) => (Math.abs(p.pos - mid) > Math.abs(a - mid) ? p.pos : a), ps[0].pos);
+        const up = far < mid;
         ps.forEach((p) => {
           p.up = up;
           setStem(p);
@@ -416,6 +565,14 @@ export function layoutScore(score: Score, opt: LayoutOpts): Layout {
         const { c, hx, cx0, cx1 } = p;
         const ev = c.ev;
         slots.push(cx0);
+        sysPlaced.push(p);
+        const dw = ev.dyn ? gw(DYN_GLYPH[ev.dyn]) : 0;
+        evPos.set(ev.id, { si, hx, dynW: dw });
+        if (ev.dyn) {
+          const g = DYN_GLYPH[ev.dyn];
+          prims.push({ t: "glyph", g, x: hx - dw / 2 - GLYPHS[g].bb[0] * SP, y: dynY });
+        }
+        if (ev.lyric) prims.push({ t: "text", x: hx, y: lyricY, s: ev.lyric, size: 13, anchor: "middle", role: "lyric" });
 
         if (!ev.pitch) {
           // silencio
@@ -440,8 +597,8 @@ export function layoutScore(score: Score, opt: LayoutOpts): Layout {
         // lineas adicionales
         const ledA = hl - 4;
         const ledB = hl + headW + 4;
-        if (pos <= 28) for (let q = 28; q >= pos; q -= 2) prims.push({ t: "line", x1: ledA, y1: posY(q), x2: ledB, y2: posY(q), w: 1.6, ev: ev.id });
-        if (pos >= 40) for (let q = 40; q <= pos; q += 2) prims.push({ t: "line", x1: ledA, y1: posY(q), x2: ledB, y2: posY(q), w: 1.6, ev: ev.id });
+        if (pos <= base - 2) for (let q = base - 2; q >= pos; q -= 2) prims.push({ t: "line", x1: ledA, y1: py(q), x2: ledB, y2: py(q), w: 1.6, ev: ev.id });
+        if (pos >= base + 10) for (let q = base + 10; q <= pos; q += 2) prims.push({ t: "line", x1: ledA, y1: py(q), x2: ledB, y2: py(q), w: 1.6, ev: ev.id });
 
         if (c.acc !== null) {
           const ag = accGlyph(c.acc);
@@ -470,6 +627,18 @@ export function layoutScore(score: Score, opt: LayoutOpts): Layout {
         }
         if (ev.dots) {
           prims.push({ t: "circle", cx: hl + headW + 5, cy: gy - (pos % 2 === 0 ? 5 : 0), r: 1.5, ev: ev.id });
+        }
+        if (ev.art) {
+          const below = p.up; // junto a la cabeza, al lado contrario de la plica
+          const g = { stac: "articStaccato", acc: "articAccent", ten: "articTenuto" }[ev.art] + (below ? "Below" : "Above");
+          const bb = GLYPHS[g].bb;
+          let ty = gy + (below ? 9 : -9);
+          // dentro del pentagrama, el signo va en el espacio libre mas cercano (no sobre una linea ni sobre la cabeza)
+          if (ty > STAFF_TOP && ty < STAFF_TOP + 40) {
+            const k = below ? Math.ceil((gy + 7 - STAFF_TOP - 5) / 10) : Math.floor((gy - 7 - STAFF_TOP - 5) / 10);
+            ty = STAFF_TOP + 5 + k * 10;
+          }
+          prims.push({ t: "glyph", g, x: hx - ((bb[0] + bb[2]) / 2) * SP, y: ty - ((bb[1] + bb[3]) / 2) * SP });
         }
         if (opt.showNames) {
           prims.push({
@@ -558,13 +727,32 @@ export function layoutScore(score: Score, opt: LayoutOpts): Layout {
       } else {
         prims.push({ t: "line", x1: mx1, y1: STAFF_TOP, x2: mx1, y2: bottom, w: 1.6 });
       }
-      mInfos.push({ index: mi, x0: mx0, x1: mx1, events, slots });
+      mInfos.push({ staff: 0, dy: 0, index: mi, x0: mx0, x1: mx1, events, slots });
       mx0 = mx1;
+    }
+
+    // cifrados y fermatas, sobre el pentagrama (a una altura comun en todo el sistema)
+    let topY = STAFF_TOP;
+    for (const p of sysPlaced) if (p.c.ev.pitch) topY = Math.min(topY, p.tipY, p.gy - 5);
+    const hasFerm = sysPlaced.some((p) => p.c.ev.ferm);
+    const fermY = Math.min(STAFF_TOP - 8, topY - 6);
+    const chordY = Math.min(STAFF_TOP - 16, topY - 10) - (hasFerm ? 14 : 0);
+    let hasChord = false;
+    for (const p of sysPlaced) {
+      const ev = p.c.ev;
+      if (ev.ferm) {
+        const bb = GLYPHS.fermataAbove.bb;
+        prims.push({ t: "glyph", g: "fermataAbove", x: p.hx - ((bb[0] + bb[2]) / 2) * SP, y: fermY });
+      }
+      if (ev.chord) {
+        hasChord = true;
+        prims.push({ t: "text", x: p.hx - 4, y: chordY, s: ev.chord, size: 14, anchor: "start", bold: true, role: "chord" });
+      }
     }
 
     // casillas de 1.ª y 2.ª vez: un corchete sobre los compases consecutivos que comparten numero
     for (let k = 0; k < mInfos.length; ) {
-      const v = score.marks?.[mInfos[k].index]?.volta;
+      const v = sh.primary ? score.marks?.[mInfos[k].index]?.volta : undefined;
       if (!v) {
         k++;
         continue;
@@ -573,7 +761,7 @@ export function layoutScore(score: Score, opt: LayoutOpts): Layout {
       while (j + 1 < mInfos.length && score.marks?.[mInfos[j + 1].index]?.volta === v) j++;
       const xa = mInfos[k].x0 + 3;
       const xb = mInfos[j].x1 - 3;
-      const yb = STAFF_TOP - 34;
+      const yb = hasChord ? Math.min(STAFF_TOP - 34, chordY - 26) : STAFF_TOP - 34;
       const contFromPrev = k === 0 && score.marks?.[mInfos[0].index - 1]?.volta === v;
       const contToNext = j === mInfos.length - 1 && score.marks?.[mInfos[j].index + 1]?.volta === v;
       prims.push({ t: "line", x1: xa, y1: yb, x2: xb, y2: yb, w: 1.2 });
@@ -609,6 +797,42 @@ export function layoutScore(score: Score, opt: LayoutOpts): Layout {
     }
   }
 
+  // ---- reguladores (crescendo / diminuendo), pueden cruzar sistemas
+  const dynW = (id: number) => evPos.get(id)?.dynW ?? 0;
+  for (let k = 0; k < seq.length; k++) {
+    const a = seq[k];
+    if (a.hp !== "cresc" && a.hp !== "dim") continue;
+    let j = k + 1;
+    while (j < seq.length && !seq[j].dyn && !seq[j].hp) j++;
+    const A = evPos.get(a.id);
+    const endEv = j < seq.length ? seq[j] : seq[seq.length - 1];
+    const B = evPos.get(endEv.id);
+    if (!A || !B) continue;
+    const xa = A.hx + (a.dyn ? dynW(a.id) / 2 + 4 : -4);
+    const xb = j < seq.length ? B.hx - (endEv.dyn ? dynW(endEv.id) / 2 + 4 : 4) : B.hx + 8;
+    const segs: Array<{ si: number; x0: number; x1: number }> = [];
+    for (let si = A.si; si <= B.si; si++) {
+      segs.push({ si, x0: si === A.si ? xa : sysStart[si] + 2, x1: si === B.si ? xb : sysEnd[si] - 6 });
+    }
+    const total = segs.reduce((t, g) => t + Math.max(0, g.x1 - g.x0), 0);
+    if (total < 10) continue;
+    let acc = 0;
+    for (const g of segs) {
+      const len = Math.max(0, g.x1 - g.x0);
+      if (len < 2) continue;
+      const f0 = acc / total;
+      const f1 = (acc + len) / total;
+      acc += len;
+      const h = (f: number) => 1 + 3.5 * (a.hp === "cresc" ? f : 1 - f);
+      const y = sysDynY[g.si] - 4;
+      const put = (x1: number, h1: number, x2: number, h2: number) => {
+        systems[g.si].prims.push({ t: "line", x1, y1: y - h1, x2, y2: y - h2, w: 1.1 });
+        systems[g.si].prims.push({ t: "line", x1, y1: y + h1, x2, y2: y + h2, w: 1.1 });
+      };
+      put(g.x0, h(f0), g.x1, h(f1));
+    }
+  }
+
   const header: Prim[] = [];
   if (score.title.trim()) {
     header.push({ t: "text", x: width / 2, y: 40, s: score.title.trim(), size: 26, anchor: "middle", bold: true, role: "title" });
@@ -616,13 +840,15 @@ export function layoutScore(score: Score, opt: LayoutOpts): Layout {
   header.push({ t: "glyph", g: "metNoteQuarterUp", x: MARGIN, y: 70, k: 0.55 });
   header.push({ t: "text", x: MARGIN + 14, y: 70, s: `= ${score.tempo}`, size: 15, anchor: "start", role: "tempo" });
 
-  return { width, height: HEADER_H + systems.length * SYS_H + 10, header, systems };
+  return { base, width, height: HEADER_H + systems.length * SYS_H + 10, header, systems, sysH: SYS_H, staves: 1 };
 }
 
 // ------------------------------------------------------------ interaccion
 
 export interface Loc {
   system: number;
+  /** Pentagrama (orden real) sobre el que esta el raton. */
+  staff: number;
   measure: number;
   slot: number;
   pos: number;
@@ -632,18 +858,22 @@ export interface Loc {
 }
 
 export function locate(l: Layout, x: number, y: number): Loc | null {
-  const si = l.systems.findIndex((s) => y >= s.y && y < s.y + SYS_H);
+  const si = l.systems.findIndex((s) => y >= s.y && y < s.y + l.sysH);
   if (si < 0) return null;
   const s = l.systems[si];
-  const ly = y - s.y;
+  const rel = y - s.y;
+  // cada pentagrama se queda con la franja que empieza 45 unidades por encima de su primera linea
+  const k = Math.max(0, Math.min(l.staves - 1, Math.floor((rel - (STAFF_TOP - 45)) / STAFF_STEP)));
+  const ly = rel - k * STAFF_STEP;
   if (ly < STAFF_TOP - 45 || ly > STAFF_TOP + 40 + 95) return null;
-  const m = s.measures.find((mm) => x < mm.x1) ?? s.measures[s.measures.length - 1];
+  const ms = s.measures.filter((mm) => mm.staff === k);
+  const m = ms.find((mm) => x < mm.x1) ?? ms[ms.length - 1];
   if (!m) return null;
-  const pos = Math.min(POS_MAX, Math.max(POS_MIN, Math.round(30 + (STAFF_TOP + 40 - ly) / 5)));
+  const pos = Math.min(POS_MAX, Math.max(POS_MIN, Math.round(l.base + (STAFF_TOP + 40 - ly) / 5)));
   let hitId: number | null = null;
   for (const e of m.events) {
     if (Math.abs(x - e.x) > 9) continue;
-    if (e.rest ? ly >= STAFF_TOP && ly <= STAFF_TOP + 40 : Math.abs(ly - e.y) <= 7) {
+    if (e.rest ? ly >= STAFF_TOP && ly <= STAFF_TOP + 40 : Math.abs(ly - (e.y - m.dy)) <= 7) {
       hitId = e.id;
       break;
     }
@@ -652,12 +882,13 @@ export function locate(l: Layout, x: number, y: number): Loc | null {
   for (const e of m.events) if ((e.cx0 + e.cx1) / 2 < x) slot++;
   return {
     system: si,
+    staff: k,
     measure: m.index,
     slot,
     pos,
     hitId,
     ghostX: m.slots[slot],
-    ghostY: s.y + posY(pos),
+    ghostY: s.y + m.dy + posY(pos, l.base),
   };
 }
 
